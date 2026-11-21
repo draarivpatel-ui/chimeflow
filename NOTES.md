@@ -86,10 +86,10 @@ SVG because it is a data graphic. No GSAP, Lenis or Three.js, on purpose. Motion
 
 ## Verification
 
-- `npm test` runs `node --test tests/`. 179 tests pass (engine and DOM smoke). The DOM smoke
-  suite runs the real `app.js` against a small fake DOM built from the ids in `index.html`
-  and drives it with clicks and changes, including keypad presses that assert the oscillator
-  frequencies.
+- `npm test` runs `node --test tests/`. 238 tests pass (engine, signal lab, trace analytics
+  and DOM smoke). The DOM smoke suite runs the real `app.js` against a small fake DOM built
+  from the ids in `index.html` and drives it with clicks and changes, including keypad
+  presses that assert the oscillator frequencies.
 - `python3 hark_honesty_and_defect_harness.py --audit` reports 0 violations.
 - Real Chrome (headless, DevTools console) on the local page. No console errors. A click on
   key 2 created oscillators at 697 Hz and 1336 Hz and the state machine moved to the next node.

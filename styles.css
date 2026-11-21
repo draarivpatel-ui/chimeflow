@@ -2,7 +2,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
-html { overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: var(--space-9); -webkit-text-size-adjust: 100%; }
+html { overflow-x: clip; scroll-padding-top: var(--space-9); -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
@@ -240,6 +240,20 @@ legend { padding: 0; margin-bottom: var(--space-3); border-bottom: var(--rule) s
 .log li strong { font-weight: 600; }
 .log__who { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-soft); display: block; margin-bottom: var(--space-1); }
 
+/* signal lab and trace health */
+.trace-health { margin-bottom: var(--space-5); padding: var(--space-4); border: var(--rule) solid var(--color-rule-strong); background: var(--color-raised); border-radius: var(--radius-sm); }
+.trace-health .h3 { margin-top: 0; }
+.integrity--ok { color: var(--color-ok); }
+.integrity--bad { color: var(--color-signal-deep); }
+.signal-lab { margin-bottom: var(--space-5); }
+.signal-lab__head p { color: var(--color-ink-soft); font-size: var(--text-sm); max-width: var(--measure); }
+.signal-lab__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.signal-lab__plot, .signal-lab__readout { padding: var(--space-4); border: var(--rule) solid var(--color-rule-strong); background: var(--color-raised); border-radius: var(--radius-sm); }
+.signal-lab__plot canvas { display: block; width: 100%; height: auto; color: var(--color-signal-deep); }
+.signal-lab__caption { margin-top: var(--space-3); font-size: var(--text-xs); color: var(--color-ink-soft); }
+.signal-lab__readout { display: grid; gap: var(--space-3); align-content: start; }
+.signal-lab__readout label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); font-size: var(--text-sm); font-weight: 600; }
+
 /* export */
 .tabs { display: flex; flex-wrap: wrap; border-bottom: var(--rule) solid var(--color-rule-strong); background: var(--color-surface); }
 .tab { min-height: 44px; padding: 0 var(--space-4); background: transparent; border: 0; border-right: var(--rule) solid var(--color-rule); font-size: var(--text-sm); font-weight: 600; cursor: pointer; border-bottom: var(--rule-heavy) solid transparent; }
@@ -268,6 +282,7 @@ legend { padding: 0; margin-bottom: var(--space-3); border-bottom: var(--rule) s
   .bench__grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
   .inspector__grid { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
   .sim__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .signal-lab__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .stat-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* Controls are tall, so the results stay in view while a channel is broken. */
   .bench__out { align-self: stretch; }
@@ -279,7 +294,7 @@ legend { padding: 0; margin-bottom: var(--space-3); border-bottom: var(--rule) s
   .bench__out { display: contents; }
   .bench__live { order: 1; }
   .bench__grid .controls { order: 2; }
-  .bench__out > .h3, .bench__out > .steps { order: 3; }
+  .bench__out > .h3, .bench__out > .steps, .bench__out > .trace-health { order: 3; }
 }
 
 @media (max-width: 52em) {

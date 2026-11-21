@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>ChimeFlow | Omnichannel triage and failover workbench for AWS Communication Developer Services</title>
   <meta name="description" content="Open-source workbench for designing, simulating and exporting agentic voice, SMS, WhatsApp and email flows on Amazon Chime SDK, AWS End User Messaging and Amazon SES, with PII redaction, TCPA quiet hours and carrier failover.">
   <meta property="og:type" content="website">
@@ -169,6 +170,12 @@
               <span class="legend__item"><i class="swatch swatch--human"></i>Human bridge</span>
             </div>
           </div>
+          <div class="trace-health" id="trace-health" aria-live="polite">
+            <h3 class="h3">Trace health</h3>
+            <p class="mono" id="trace-integrity">Trace ledger has not been checked yet.</p>
+            <dl class="kv" id="trace-metrics"></dl>
+            <ul class="finding-list" id="trace-blocks"></ul>
+          </div>
           <h3 class="h3">Step by step</h3>
           <ol class="steps" id="bench-steps"></ol>
         </div>
@@ -232,6 +239,27 @@
         <h2 id="sim-title">Call and message simulator</h2>
         <p>Run the scenario from the bench as a live conversation. When the prompt is a voice call, press the keypad. Each key plays its real dual tone, a low and a high sine wave added together, and the state machine branches on the digit.</p>
       </header>
+
+      <div class="signal-lab" id="signal-lab">
+        <div class="signal-lab__head">
+          <h3 class="h3">DTMF signal lab</h3>
+          <p>The keypad sums two sines. This panel synthesizes the same frame, draws it, and decodes it with eight Goertzel filters plus twist and harmonic checks.</p>
+        </div>
+        <div class="signal-lab__grid">
+          <div class="signal-lab__plot">
+            <canvas id="signal-canvas" width="720" height="180" role="img" aria-label="Waveform of the last synthesized DTMF frame"></canvas>
+            <p class="mono signal-lab__caption" id="signal-caption">Press a keypad key to synthesize its dual tone.</p>
+          </div>
+          <div class="signal-lab__readout">
+            <dl class="kv" id="signal-readout"></dl>
+            <p class="verdict" id="signal-verdict" aria-live="polite">No frame analyzed yet.</p>
+            <label class="field__label" for="signal-noise">Injected noise <output id="signal-noise-out" class="mono">0.00</output></label>
+            <input type="range" id="signal-noise" min="0" max="1.2" step="0.05" value="0">
+            <button type="button" class="btn btn--small" id="signal-sweep">Run the 12 key sweep</button>
+            <p class="mono signal-lab__caption" id="signal-sweep-result" aria-live="polite">Sweep has not run yet.</p>
+          </div>
+        </div>
+      </div>
 
       <div class="sim__grid">
         <div class="panel phone" id="phone">
@@ -306,6 +334,7 @@
   </footer>
 
   <script src="engine.js"></script>
+  <script src="signal.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

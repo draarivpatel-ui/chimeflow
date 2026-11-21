@@ -18,6 +18,7 @@ const css = read('styles.css');
 const tokens = read('tokens.css');
 const appSrc = read('app.js');
 const CF = require('../engine.js');
+const SIGNAL = require('../signal.js');
 
 const EM = String.fromCharCode(0x2014);
 const EN = String.fromCharCode(0x2013);
@@ -289,7 +290,7 @@ function buildEnvironment() {
     createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
     createOscillator() { const o = { frequency: { value: 0 }, type: '', connect() {}, start() {}, stop() {} }; made.push(o); return o; }
   }
-  const win = { ChimeFlow: CF, AudioContext: FakeAudio };
+  const win = { ChimeFlow: CF, ChimeFlowSignal: SIGNAL, AudioContext: FakeAudio };
   const sandbox = {
     window: win, document: doc, navigator: {}, console, setTimeout: () => 0, Blob: class {}, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
     Promise, String, Array, Object, JSON, Math, isFinite, parseFloat, Date
@@ -473,4 +474,43 @@ test('arrow keys move between export tabs', () => {
   env.byId('export-tabs').children[0].dispatch('keydown', { key: 'ArrowRight' });
   const selected = env.byId('export-tabs').children.filter((t) => t.attrs['aria-selected'] === 'true')[0];
   assert.strictEqual(selected.attrs.id, 'tab-audio');
+});
+
+test('the signal lab boots with a decoded frame before any press', () => {
+  const env = buildEnvironment();
+  assert.match(env.byId('signal-caption').textContent, /Key 5: 770 Hz plus 1336 Hz/);
+  assert.match(env.byId('signal-verdict').textContent, /Valid dual tone/);
+  assert.strictEqual(env.byId('signal-readout').children.length, 14);
+});
+
+test('pressing a keypad key retunes the signal lab to that key', () => {
+  const env = buildEnvironment();
+  env.byId('keypad').children.filter((k) => k.attrs['data-key'] === '2')[0].click();
+  assert.match(env.byId('signal-caption').textContent, /Key 2: 697 Hz plus 1336 Hz/);
+  assert.match(env.byId('signal-verdict').textContent, /Valid dual tone/);
+});
+
+test('the noise slider re-renders the frame and floods the verdict', () => {
+  const env = buildEnvironment();
+  const slider = env.byId('signal-noise');
+  slider.value = '0.4';
+  slider.dispatch('input');
+  assert.strictEqual(env.byId('signal-noise-out').textContent, '0.40');
+  assert.match(env.byId('signal-caption').textContent, /noise 0\.40/);
+  slider.value = '1.2';
+  slider.dispatch('input');
+  assert.match(env.byId('signal-verdict').textContent, /Frame rejected/);
+});
+
+test('the sweep button reports all twelve keys decoding', () => {
+  const env = buildEnvironment();
+  env.byId('signal-sweep').click();
+  assert.match(env.byId('signal-sweep-result').textContent, /12 of 12 keys decoded/);
+});
+
+test('the bench reports a passing trace ledger with populated metrics', () => {
+  const env = buildEnvironment();
+  assert.match(env.byId('trace-integrity').textContent, /Ledger checks passed/);
+  assert.strictEqual(env.byId('trace-metrics').children.length, 12);
+  assert.ok(env.byId('trace-blocks').children.length >= 1);
 });

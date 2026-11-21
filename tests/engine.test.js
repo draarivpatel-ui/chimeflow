@@ -687,6 +687,25 @@ test('the digit regex only accepts the option keys', () => {
   assert.strictEqual(re.test('4'), false);
 });
 
+test('regex metacharacter option keys are escaped in the SMA and lambda regexes', () => {
+  const node = { id: 'n1', kind: 'menu', channels: ['CHIME_PSTN_VOICE'], text: 'Reply 1 now', options: [{ key: '-', next: 'x' }, { key: ']', next: 'y' }, { key: '5', next: 'z' }], next: 'z' };
+  const sc = Object.assign({}, clinic, { start: 'n1', nodes: Object.assign({}, clinic.nodes, { n1: node }) });
+  const b = CF.exportAwsCdsBundle(sc);
+  const sma = b.sipMediaApplication.Actions[0].Parameters.InputDigitsRegex;
+  const re = new RegExp(sma);
+  assert.strictEqual(re.test('-'), true);
+  assert.strictEqual(re.test(']'), true);
+  assert.strictEqual(re.test('5'), true);
+  assert.strictEqual(re.test('x'), false);
+  const clsLine = b.lambdaHandler.split('\n').find((l) => l.includes('const cls'));
+  assert.ok(clsLine, 'lambda emits an escaped class line');
+  const cls = eval(`(function(){ const node = { options: { '1': 'a', '-': 'b', ']': 'c' } }; ${clsLine} return cls; })()`);
+  const re2 = new RegExp('^[' + cls + ']$');
+  assert.strictEqual(re2.test('-'), true);
+  assert.strictEqual(re2.test(']'), true);
+  assert.strictEqual(re2.test('q'), false);
+});
+
 test('the PlayAudioAndGetDigits variant uses an S3 audio source', () => {
   const a = CF.exportAwsCdsBundle(clinic).playAudioVariant.Actions[0];
   assert.strictEqual(a.Type, 'PlayAudioAndGetDigits');

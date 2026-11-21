@@ -61,7 +61,7 @@ The suite uses only `node:test`. There is nothing to install.
 | `engine.js` | Deterministic engine, UMD for browser and Node |
 | `app.js` | DOM wiring, SVG diagram, keypad and Web Audio |
 | `index.html`, `styles.css`, `tokens.css` | Page, styles and design tokens |
-| `tests/` | `engine.test.js` and `dom-smoke.test.js` |
+| `tests/` | `engine.test.js`, `signal.test.js`, `trace-analytics.test.js` and `dom-smoke.test.js` |
 | `NOTES.md` | Build notes, doc checks and what was verified |
 | `video/SUBMISSION.md` | Devpost copy and voiceover script |
 

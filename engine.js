@@ -284,9 +284,11 @@
       return { type: 'DIAGNOSIS', start: start, end: start + m[1].length, value: m[1] };
     }));
 
-    found = found.concat(findAll(s, /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, function (m) {
-      return { type: 'EMAIL', start: m.index, end: m.index + m[0].length, value: m[0] };
-    }));
+    if (s.indexOf('@') !== -1) {
+      found = found.concat(findAll(s, /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,63}/g, function (m) {
+        return { type: 'EMAIL', start: m.index, end: m.index + m[0].length, value: m[0] };
+      }));
+    }
 
     found = found.concat(findAll(s, /(?:\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}\b|\+\d{8,15}\b/g, function (m) {
       var digits = m[0].replace(/\D/g, '');
@@ -583,13 +585,26 @@
   /* ---------- intent classification and state machine ---------- */
 
   function normalizeText(t) {
-    return String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9:' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(t == null ? '' : t).toLowerCase()
+      .replace(/['\u2018\u2019\u02bc\u00b4`]/g, '')
+      .replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function containsPhrase(norm, phrase) {
     var p = normalizeText(phrase);
     if (!p) { return false; }
-    return (' ' + norm + ' ').indexOf(' ' + p + ' ') !== -1;
+    if ((' ' + norm + ' ').indexOf(' ' + p + ' ') !== -1) { return true; }
+    var hay = norm.split(' ');
+    var needle = p.split(' ');
+    for (var i = 0; i + needle.length <= hay.length; i++) {
+      var hit = true;
+      for (var j = 0; j < needle.length; j++) {
+        var w = hay[i + j];
+        if (w !== needle[j] && w !== needle[j] + 's') { hit = false; break; }
+      }
+      if (hit) { return true; }
+    }
+    return false;
   }
 
   function classifyIntent(utterance, options) {
@@ -647,10 +662,16 @@
   }
 
   function advance(session, event, scenario) {
+    if (!session || typeof session.nodeId !== 'string') {
+      return { session: session || null, result: { matched: false, reason: 'no active session' } };
+    }
     var sc = scenario || getScenario(session.scenarioId);
     var node = sc.nodes[session.nodeId];
     if (session.done || !node || !node.options) {
       return { session: session, result: { matched: false, reason: 'no input expected at this step' } };
+    }
+    if (!event || typeof event.type !== 'string') {
+      return { session: session, result: { matched: false, reason: 'unknown event type' } };
     }
     if (event.type === 'digit') {
       var hit = node.options.filter(function (o) { return o.key === String(event.value); })[0];
@@ -686,22 +707,45 @@
 
   /* ---------- routing policy ---------- */
 
+  var KNOWN_FAILURE_MODES = ['timeout', 'undeliverable', 'carrier_down'];
+
   function normalizeContext(scenario, opts) {
     var o = opts || {};
+    var failures = {};
+    var warnings = [];
+    Object.keys(o.failures || {}).forEach(function (chId) {
+      var mode = o.failures[chId];
+      if (mode == null) { return; }
+      if (KNOWN_FAILURE_MODES.indexOf(mode) === -1) {
+        warnings.push('Unknown failure mode "' + String(mode) + '" on ' + chId + ' ignored.');
+        return;
+      }
+      failures[chId] = mode;
+    });
     return {
       timeZone: o.timeZone || scenario.timeZone,
       nowUtc: o.nowUtc || scenario.sendUtc,
       consent: Object.assign({}, scenario.consent, o.consent || {}),
-      optedOut: o.optedOut || [],
-      down: o.down || [],
-      failures: o.failures || {},
+      optedOut: Array.isArray(o.optedOut) ? o.optedOut : [],
+      down: Array.isArray(o.down) ? o.down : [],
+      failures: failures,
+      failureWarnings: warnings,
       safetyOverride: !!o.safetyOverride,
       rates: o.rates || DEFAULT_RATES
     };
   }
 
+  function isNormalizedContext(ctx) {
+    return !!(ctx && ctx.nowUtc && ctx.consent && ctx.failures && ctx.rates &&
+      Array.isArray(ctx.down) && Array.isArray(ctx.optedOut));
+  }
+
+  function asContext(scenario, ctx) {
+    return isNormalizedContext(ctx) ? ctx : normalizeContext(scenario, ctx);
+  }
+
   function evaluateRoutingPolicy(scenario, ctx, nodeId, offsetMs) {
-    var c = ctx.nowUtc ? ctx : normalizeContext(scenario, ctx);
+    var c = asContext(scenario, ctx);
     var node = scenario.nodes[nodeId || scenario.start];
     var at = new Date(new Date(c.nowUtc).getTime() + (offsetMs || 0));
     var quiet = checkQuietHours(at, c.timeZone);
@@ -728,13 +772,17 @@
    */
   function renderNodeText(node, channelId) {
     var ch = CHANNELS[channelId];
-    var text = node.text;
+    var text = typeof node.text === 'string' ? node.text : '';
     if (ch && ch.media.voice) { return text.replace(/\bReply (\d)\b/g, 'Press $1'); }
     return text.replace(/\bPress (\d)\b/g, 'Reply $1');
   }
 
   function deliverNode(scenario, node, ctx, startMs) {
-    var policy = evaluateRoutingPolicy(scenario, ctx, node.id, startMs);
+    if (!node || typeof node.id !== 'string') {
+      return { attempts: [], deliveredOn: null, endMs: startMs || 0, policy: null, blocked: [], smsAudit: null };
+    }
+    var c = asContext(scenario, ctx);
+    var policy = evaluateRoutingPolicy(scenario, c, node.id, startMs);
     var attempts = [];
     var t = startMs;
     var delivered = null;
@@ -743,12 +791,12 @@
     var candidates = policy.ordered.filter(function (o) { return o.allowed; });
     for (var i = 0; i < candidates.length && !delivered; i++) {
       var ch = CHANNELS[candidates[i].channel];
-      var failure = ctx.failures[ch.id] || null;
+      var failure = c.failures[ch.id] || null;
       if (node.kind === 'bridge' && failure === 'timeout') { failure = null; } // no-answer describes the person, not the path
       var tries = failure === 'timeout' ? ch.retries + 1 : 1;
       var segments = 1;
       if (ch.id === 'PINPOINT_SMS') {
-        smsAudit = auditMessagePayload(renderNodeText(node, ch.id), { rates: ctx.rates });
+        smsAudit = auditMessagePayload(renderNodeText(node, ch.id), { rates: c.rates });
         segments = smsAudit.sms.segments;
       }
       for (var n = 0; n < tries && !delivered; n++) {
@@ -769,7 +817,7 @@
   }
 
   function inputToEvent(raw) {
-    if (raw === 'timeout') { return { type: 'timeout' }; }
+    if (String(raw).trim().toLowerCase() === 'timeout') { return { type: 'timeout' }; }
     if (/^[0-9*#]$/.test(String(raw))) { return { type: 'digit', value: String(raw) }; }
     return { type: 'text', value: String(raw) };
   }
@@ -777,12 +825,13 @@
   function simulateConversationTrace(scenario, opts) {
     var o = opts || {};
     var ctx = normalizeContext(scenario, o);
-    var inputs = (o.inputs || scenario.defaultInputs).slice();
+    var inputList = Array.isArray(o.inputs) ? o.inputs : scenario.defaultInputs;
+    var inputs = Array.isArray(inputList) ? inputList.slice() : [];
     var session = createSession(scenario);
     var steps = [];
     var t = 0;
     var totalCost = 0;
-    var warnings = [];
+    var warnings = (ctx.failureWarnings || []).slice();
     var handoff = null;
     var escalatedOnce = false;
     var guard = 0;
@@ -863,8 +912,12 @@
     return { Text: text, Engine: 'neural', LanguageCode: 'en-US', TextType: 'text', VoiceId: 'Joanna' };
   }
 
+  function digitClassChar(key) {
+    return String(key).replace(/[\\\]\[\^\-]/g, '\\$&');
+  }
+
   function digitRegex(options) {
-    return '^[' + options.map(function (o) { return o.key; }).join('') + ']$';
+    return '^[' + options.map(function (o) { return digitClassChar(o.key); }).join('') + ']$';
   }
 
   function buildSpeakAndGetDigits(node, callId) {
@@ -958,7 +1011,8 @@
     lines.push('    return { Type: "CallAndBridge", Parameters: { CallTimeoutSeconds: 30, CallerIdNumber: CALLER_ID, Endpoints: [{ BridgeEndpointType: "PSTN", Uri: AGENT_NUMBER }] } };');
     lines.push('  }');
     lines.push('  if (node.options) {');
-    lines.push('    return { Type: "SpeakAndGetDigits", Parameters: { CallId: callId, InputDigitsRegex: "^[" + Object.keys(node.options).join("") + "]$", SpeechParameters: voice(node.text), FailureSpeechParameters: voice("That was not one of the choices. Please try again."), MinNumberOfDigits: 1, MaxNumberOfDigits: 1, Repeat: 2, RepeatDurationInMilliseconds: 8000 } };');
+    lines.push('    const cls = Object.keys(node.options).map((k) => k.replace(/[\\\\\\]\\[\\^\\-]/g, "\\\\$&")).join("");');
+    lines.push('    return { Type: "SpeakAndGetDigits", Parameters: { CallId: callId, InputDigitsRegex: "^[" + cls + "]$", SpeechParameters: voice(node.text), FailureSpeechParameters: voice("That was not one of the choices. Please try again."), MinNumberOfDigits: 1, MaxNumberOfDigits: 1, Repeat: 2, RepeatDurationInMilliseconds: 8000 } };');
     lines.push('  }');
     lines.push('  return { Type: "Speak", Parameters: Object.assign({ CallId: callId }, voice(node.text)) };');
     lines.push('}');
@@ -1112,6 +1166,157 @@
     return { ok: errors.length === 0, errors: errors };
   }
 
+  /* ---------- delivery trace analytics ---------- */
+
+  /*
+   * Summarize a simulated conversation trace. Every figure here is derived
+   * from the same planning fixtures that produced the trace, so these are
+   * properties of the model, not measurements of a live service.
+   *
+   * Per channel: attempts, delivered attempts, failed attempts, billed cost,
+   * time spent, and a first attempt success rate. The path summary reports the
+   * critical chain of attempts and the share of total time spent retrying or
+   * failing over rather than delivering.
+   */
+  function analyzeTrace(trace) {
+    var t = (trace && typeof trace === 'object') ? trace : {};
+    var steps = Array.isArray(t.steps) ? t.steps : [];
+    var byChannel = {};
+    CHANNEL_IDS.concat([BRIDGE.id]).forEach(function (id) {
+      byChannel[id] = { channel: id, attempts: 0, delivered: 0, failed: 0, retries: 0, costUsd: 0, busyMs: 0 };
+    });
+    var wastedMs = 0;
+    var billedMs = 0;
+    var statuses = {};
+    steps.forEach(function (step) {
+      if (!step || typeof step !== 'object') { return; }
+      (Array.isArray(step.attempts) ? step.attempts : []).forEach(function (a) {
+        if (!a || typeof a !== 'object') { return; }
+        if (!byChannel[a.channel]) {
+          byChannel[a.channel] = { channel: a.channel, attempts: 0, delivered: 0, failed: 0, retries: 0, costUsd: 0, busyMs: 0 };
+        }
+        var row = byChannel[a.channel];
+        var dur = Math.max(0, a.endMs - a.startMs);
+        row.attempts += 1;
+        row.costUsd = round6(row.costUsd + (a.costUsd || 0));
+        row.busyMs += dur;
+        billedMs += dur;
+        statuses[a.status] = (statuses[a.status] || 0) + 1;
+        if (a.status === 'delivered') {
+          row.delivered += 1;
+        } else {
+          row.failed += 1;
+          wastedMs += dur;
+        }
+        if (a.attempt > 1) { row.retries += 1; }
+      });
+    });
+    Object.keys(byChannel).forEach(function (id) {
+      var row = byChannel[id];
+      row.successRate = row.attempts ? round6(row.delivered / row.attempts) : null;
+      row.costUsd = round6(row.costUsd);
+      row.busyMs = Math.round(row.busyMs);
+    });
+    var totalCost = round6(Object.keys(byChannel).reduce(function (s, id) { return s + byChannel[id].costUsd; }, 0));
+    return {
+      steps: steps.length,
+      attempts: Object.keys(statuses).reduce(function (s, k) { return s + statuses[k]; }, 0),
+      statuses: statuses,
+      byChannel: byChannel,
+      failovers: t.failovers || 0,
+      warnings: (t.warnings || []).slice(),
+      handoff: t.handoff || null,
+      unreachable: !!t.unreachable,
+      totalMs: t.totalMs || 0,
+      totalCostUsd: totalCost,
+      wastedMs: Math.round(wastedMs),
+      wastedShare: billedMs ? round6(wastedMs / billedMs) : 0,
+      deliveredSteps: steps.filter(function (s) { return !!(s && s.deliveredOn); }).length,
+      blockedChannels: countBlockedReasons(steps)
+    };
+  }
+
+  function countBlockedReasons(steps) {
+    var counts = {};
+    (Array.isArray(steps) ? steps : []).forEach(function (step) {
+      if (!step || typeof step !== 'object') { return; }
+      (Array.isArray(step.blocked) ? step.blocked : []).forEach(function (b) {
+        if (!b || typeof b !== 'object') { return; }
+        (Array.isArray(b.reasons) ? b.reasons : []).forEach(function (reason) {
+          var key = normalizeReason(reason);
+          counts[key] = (counts[key] || 0) + 1;
+        });
+      });
+    });
+    return Object.keys(counts).sort().map(function (key) { return { reason: key, count: counts[key] }; });
+  }
+
+  function normalizeReason(reason) {
+    var r = String(reason);
+    if (/quiet hours/.test(r)) { return 'quiet hours'; }
+    if (/opted out/.test(r)) { return 'recipient opted out'; }
+    if (/carrier path/.test(r)) { return 'carrier path marked down'; }
+    if (/consent/.test(r)) { return 'consent missing'; }
+    if (/voice bridge/.test(r)) { return 'channel cannot carry a voice bridge'; }
+    return r;
+  }
+
+  /*
+   * Compare a healthy run against a failure injected into one channel. The
+   * delta is the cost and delay attributable to that one broken path under
+   * the model, which is what the bench is for.
+   */
+  function compareTraces(healthy, degraded) {
+    var a = analyzeTrace(healthy);
+    var b = analyzeTrace(degraded);
+    return {
+      baselineMs: a.totalMs, degradedMs: b.totalMs, addedMs: b.totalMs - a.totalMs,
+      baselineCostUsd: a.totalCostUsd, degradedCostUsd: b.totalCostUsd,
+      addedCostUsd: round6(b.totalCostUsd - a.totalCostUsd),
+      baselineFailovers: a.failovers, degradedFailovers: b.failovers,
+      addedFailovers: b.failovers - a.failovers,
+      baselineChannels: a.deliveredSteps, degradedChannels: b.deliveredSteps,
+      wastedShareBaseline: a.wastedShare, wastedShareDegraded: b.wastedShare,
+      unreachableBaseline: a.unreachable, unreachableDegraded: b.unreachable
+    };
+  }
+
+  /*
+   * Consistency checks on a trace, independent of the diagram rendering.
+   * These catch a class of regressions where a step claims to be delivered
+   * with no successful attempt, or where time or cost accounting drifts.
+   */
+  function validateTrace(trace) {
+    var errors = [];
+    if (!trace || typeof trace !== 'object' || !Array.isArray(trace.steps)) {
+      return { ok: false, errors: ['trace is missing or steps is not an array'], attemptsCostUsd: 0 };
+    }
+    var steps = trace.steps;
+    var expectedEnd = 0;
+    var expectedCost = 0;
+    steps.forEach(function (step, i) {
+      if (!step || typeof step !== 'object') { errors.push('step ' + i + ' is not an object'); return; }
+      if (i === 0 && step.startMs !== 0) { errors.push('first step does not start at 0 ms'); }
+      if (step.startMs < expectedEnd - 1) { errors.push('step ' + i + ' overlaps the previous step'); }
+      expectedEnd = Math.max(expectedEnd, step.endMs);
+      var attempts = Array.isArray(step.attempts) ? step.attempts : [];
+      var delivered = attempts.filter(function (a) { return a && a.status === 'delivered'; });
+      if (step.deliveredOn && !delivered.length) { errors.push('step ' + i + ' claims delivery with no delivered attempt'); }
+      if (step.deliveredOn && delivered.length && delivered[delivered.length - 1].channel !== step.deliveredOn) {
+        errors.push('step ' + i + ' names the wrong delivered channel');
+      }
+      attempts.forEach(function (a) {
+        if (!a || typeof a !== 'object') { errors.push('step ' + i + ' has a non object attempt'); return; }
+        if (a.endMs < a.startMs) { errors.push('step ' + i + ' has negative attempt duration'); }
+        expectedCost += a.costUsd || 0;
+      });
+    });
+    if (trace && Math.abs(round6(expectedCost) - round6(trace.totalCostUsd)) > 0.000002) {
+      errors.push('total cost does not match the attempt ledger');
+    }
+    return { ok: errors.length === 0, errors: errors, attemptsCostUsd: round6(expectedCost) };
+  }
+
   return {
     CHANNELS: CHANNELS, CHANNEL_IDS: CHANNEL_IDS, LANES: LANES, LANE_LABELS: LANE_LABELS, BRIDGE: BRIDGE,
     SCENARIOS: SCENARIOS, DEFAULT_RATES: DEFAULT_RATES, CONFIDENCE_THRESHOLD: CONFIDENCE_THRESHOLD,
@@ -1127,6 +1332,7 @@
     classifyIntent: classifyIntent, createSession: createSession, advance: advance, normalizeContext: normalizeContext,
     evaluateRoutingPolicy: evaluateRoutingPolicy, simulateConversationTrace: simulateConversationTrace,
     planDelivery: deliverNode, renderNodeText: renderNodeText, escalateSession: escalate,
-    exportAwsCdsBundle: exportAwsCdsBundle, validateBundle: validateBundle
+    exportAwsCdsBundle: exportAwsCdsBundle, validateBundle: validateBundle,
+    analyzeTrace: analyzeTrace, compareTraces: compareTraces, validateTrace: validateTrace
   };
 });

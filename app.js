@@ -5,6 +5,7 @@
  */
 (function () {
   var CF = window.ChimeFlow;
+  var SIGNAL = window.ChimeFlowSignal;
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var doc = document;
 
@@ -28,7 +29,9 @@
     rates: { smsPerSegment: CF.DEFAULT_RATES.smsPerSegment, carrierFeePerSegment: CF.DEFAULT_RATES.carrierFeePerSegment },
     message: 'Hi Maya, your visit is Thursday at 10:15. Pay the balance with card 4242 4242 4242 4242 or call (703) 555-0142. Reply STOP to opt out.',
     exportTab: 'sma',
-    sim: null
+    sim: null,
+    signalKey: '5',
+    signalNoise: 0
   };
 
   /* ---------- helpers ---------- */
@@ -245,6 +248,124 @@
 
   /* ---------- bench ---------- */
 
+  /* ---------- DTMF signal lab ---------- */
+
+  function renderSignal() {
+    if (!SIGNAL) { return; }
+    var key = state.signalKey;
+    var frame = SIGNAL.synthesizeDtmf(key, { noise: state.signalNoise, sampleRate: SIGNAL.DEFAULT_SAMPLE_RATE });
+    if (!frame) { return; }
+    var detection = SIGNAL.analyzeDtmf(frame.samples, { sampleRate: frame.sampleRate });
+    var canvas = byId('signal-canvas');
+    drawWaveform(canvas, frame.samples);
+    byId('signal-caption').textContent = 'Key ' + key + ': ' + frame.lowHz + ' Hz plus ' + frame.highHz + ' Hz, ' +
+      frame.samples.length + ' samples at ' + frame.sampleRate + ' Hz, noise ' + state.signalNoise.toFixed(2) + '.';
+
+    var kv = byId('signal-readout');
+    clear(kv);
+    [
+      ['Detected key', detection.key || 'rejected'],
+      ['Low group', detection.rowHz + ' Hz'],
+      ['High group', detection.colHz + ' Hz'],
+      ['Twist', String(detection.twistDb) + ' dB'],
+      ['Pair dominance', (detection.dominance * 100).toFixed(1) + '%'],
+      ['Harmonic ratio', String(detection.harmonicRatio)],
+      ['Frame energy', detection.energy.toFixed(4)]
+    ].forEach(function (row) {
+      kv.appendChild(el('dt', { text: row[0] }));
+      kv.appendChild(el('dd', { text: row[1] }));
+    });
+    var verdict = byId('signal-verdict');
+    verdict.className = 'verdict ' + (detection.ok ? 'verdict--ok' : 'verdict--block');
+    verdict.textContent = detection.ok
+      ? 'Valid dual tone. ' + detection.reason + '.'
+      : 'Frame rejected. ' + detection.reason + '.';
+  }
+
+  /* Draw one waveform through the Canvas 2D API. Falls back silently when a
+   * test DOM or an older browser has no 2D context. */
+  function drawWaveform(canvas, samples) {
+    if (!canvas || typeof canvas.getContext !== 'function') { return; }
+    var ctx = canvas.getContext('2d');
+    if (!ctx || !ctx.beginPath) { return; }
+    var w = Number(canvas.width) || 720;
+    var h = Number(canvas.height) || 180;
+    var mid = h / 2;
+    ctx.clearRect(0, 0, w, h);
+    var signalColor = (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement)
+      ? getComputedStyle(document.documentElement).getPropertyValue('--color-signal').trim()
+      : '';
+    ctx.strokeStyle = signalColor || 'currentColor';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    var stride = Math.max(1, Math.floor(samples.length / w));
+    var first = true;
+    for (var i = 0; i < samples.length; i += stride) {
+      var x = (i / samples.length) * w;
+      var y = mid - samples[i] * (h * 0.42);
+      if (first) { ctx.moveTo(x, y); first = false; }
+      else { ctx.lineTo(x, y); }
+    }
+    ctx.stroke();
+  }
+
+  function wireSignalLab() {
+    var noise = byId('signal-noise');
+    if (noise) {
+      noise.addEventListener('input', function () {
+        var v = parseFloat(noise.value);
+        state.signalNoise = isFinite(v) ? Math.min(1.2, Math.max(0, v)) : 0;
+        byId('signal-noise-out').textContent = state.signalNoise.toFixed(2);
+        renderSignal();
+      });
+    }
+    var sweep = byId('signal-sweep');
+    if (sweep) {
+      sweep.addEventListener('click', function () {
+        if (!SIGNAL) { return; }
+        var res = SIGNAL.sweepKeypad({ noise: state.signalNoise, sampleRate: SIGNAL.DEFAULT_SAMPLE_RATE });
+        var missed = res.keys.filter(function (r) { return !r.ok; }).map(function (r) { return r.key; });
+        byId('signal-sweep-result').textContent = res.passed + ' of ' + res.total + ' keys decoded at noise ' +
+          state.signalNoise.toFixed(2) + '.' + (missed.length ? ' Missed: ' + missed.join(' ') + '.' : '');
+      });
+    }
+  }
+
+  function renderTraceHealth(trace) {
+    var check = CF.validateTrace(trace);
+    var stats = CF.analyzeTrace(trace);
+    var integrity = byId('trace-integrity');
+    integrity.className = 'mono ' + (check.ok ? 'integrity--ok' : 'integrity--bad');
+    integrity.textContent = check.ok
+      ? 'Ledger checks passed. ' + stats.attempts + ' attempts cost ' + fmtUsd(check.attemptsCostUsd) + ' and no step overlaps.'
+      : 'Ledger issue. ' + check.errors.join(' ');
+    var kv = byId('trace-metrics');
+    clear(kv);
+    [
+      ['Delivered steps', String(stats.deliveredSteps) + ' of ' + stats.steps],
+      ['Time on failed attempts', fmtMs(stats.wastedMs)],
+      ['Share of attempt time wasted', (stats.wastedShare * 100).toFixed(1) + '%'],
+      ['Successful first attempt channels', String(Object.keys(stats.byChannel).filter(function (id) { return stats.byChannel[id].successRate === 1; }).length)],
+      ['Blocked reasons', String(stats.blockedChannels.length)],
+      ['Human handoff', stats.handoff ? 'yes, at ' + fmtMs(stats.handoff.atMs) : 'no']
+    ].forEach(function (row) {
+      kv.appendChild(el('dt', { text: row[0] }));
+      kv.appendChild(el('dd', { text: row[1] }));
+    });
+    var blocks = byId('trace-blocks');
+    clear(blocks);
+    if (!stats.blockedChannels.length) {
+      blocks.appendChild(el('li', { text: 'No channel was blocked by policy in this run.' }));
+    } else {
+      stats.blockedChannels.forEach(function (b) {
+        blocks.appendChild(el('li', null, [
+          el('span', { 'class': 'tag', text: b.reason }),
+          el('span', { 'class': 'mono', text: String(b.count) })
+        ]));
+      });
+    }
+  }
+
   function renderBench() {
     var sc = scenario();
     var ctx = context();
@@ -272,6 +393,7 @@
 
     showDag(byId('bench-dag'), trace);
     renderSteps(trace);
+    renderTraceHealth(trace);
     byId('bench-live').textContent = 'Trace updated. ' + trace.steps.length + ' steps over ' + fmtMs(trace.totalMs) + ', ' + trace.failovers + ' failovers, ended at ' + outcome + '.';
     return trace;
   }
@@ -403,6 +525,8 @@
     var f = CF.dtmfFrequencies(key);
     var label = byId('sim-tone');
     if (!f) { return; }
+    state.signalKey = key;
+    renderSignal();
     label.textContent = 'Key ' + key + ' plays ' + f[0] + ' Hz plus ' + f[1] + ' Hz.';
     if (!byId('sim-sound').checked || audio.failed) { return; }
     var Ctor = window.AudioContext || window.webkitAudioContext;
@@ -735,9 +859,11 @@
     wireControls();
     buildKeypad();
     wireExport();
+    wireSignalLab();
     applyScenarioDefaults();
     renderHero();
     refreshAll(true);
+    renderSignal();
   }
 
   init();
