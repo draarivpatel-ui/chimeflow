@@ -100,3 +100,52 @@ SVG because it is a data graphic. No GSAP, Lenis or Three.js, on purpose. Motion
   pickers). Tests were added for those and that 80 run was not repeated.
 - Not done: no screen reader pass, no Safari or Firefox pass, and no AWS account was touched.
   The exporters are checked structurally only.
+
+## Acoustics lab (added 2026-11)
+
+`acoustics.js` is a third UMD module in the same pattern as `signal.js`. Browser global
+`ChimeFlowAcoustics`, Node `require`. Everything is pure math, so the page and the test
+runner see the identical numbers.
+
+- Five presets: 12-TET, just intonation (5-limit), Pythagorean, quarter-comma meantone,
+  and a struck free-free bar using the Euler-Bernoulli modal constants (4.730, 7.853,
+  10.996...), squared for frequency ratios, with amplitude rolloff and per mode
+  exponential decay.
+- Cent deviation is the exact `1200 * log2(f1/f2)` form. Tuning presets are measured
+  against the equal tempered pitch of the same scale degree, so 12-TET reads 0.00; the
+  bar is measured against its nearest harmonic of the fundamental.
+- Roughness is the Plomp and Levelt sensory model in the Sethares parameterization on
+  summed partial pairs. The convenience score next to it is labelled a model output.
+  The struck bar reads about zero roughness because its modes never share a critical
+  band; the verdict line says that is not consonance and points at the deviation column.
+- Synthesis is a Float32Array at 16 kHz (not the 8 kHz telephony rate, so more bar modes
+  fit). The sum is scaled so the theoretical worst-case peak cannot exceed 0.8913
+  (-1 dBFS), which makes zero clipped samples a real invariant. Partials at or above
+  Nyquist are dropped and counted, never folded.
+- The export patch carries a pure-JS FIPS 180-4 SHA-256 (about 80 lines, cross-checked
+  against node crypto including UTF-8 and lone surrogates) over canonical JSON with
+  recursively sorted keys. It is labelled an unkeyed tamper-detection digest, not a
+  signature. CSV cells get the spreadsheet injection guard with real negative numbers
+  left numeric. The `#cf=` bookmark codec is strict: unknown, missing or repeated keys
+  and out of range values fail instead of half applying.
+
+## Verification, this round
+
+- `npm test` runs `node --test tests/`. 440 tests pass, 0 failures (was 262 before the
+  acoustics lab). `tests/acoustics.test.js` covers the module surface;
+  `tests/acoustics-dom.test.js` runs the real `app.js` against the fake DOM with the
+  module present, the bookmark hash and a spying `history.replaceState`.
+- In-page self tests: 26 checks pass live in the browser (FIPS 180-4 vectors, the 1200
+  cent octave, RMS at or below peak, the zero clipping invariant, Nyquist drop counting,
+  CSV escaping, digest verify and tamper detect, bookmark round trip and rejection).
+- Real headless Chromium (`chrome-headless-shell`, `--mute-audio`) over CDP at
+  1440x900 and 390x844: 19 checks each, 38 total, all passing. Zero console errors,
+  zero page errors, zero external requests, zero failed requests, no horizontal
+  overflow. The run also clicked through preset switch, a root change that forces
+  dropped modes, the self-test button, JSON export, pasted-patch verify, tamper reject
+  and the bookmark write.
+- Adversarial self-review found and fixed: envelope legend labels overlapping on the
+  four coincident sustained presets, a CSV button label that did not match its output,
+  whitespace-only cells slipping the formula guard, lone-surrogate encoding now U+FFFD
+  like TextEncoder, `hex`/`trailing dot` smuggles in the bookmark codec, and array
+  payloads in patch verification.

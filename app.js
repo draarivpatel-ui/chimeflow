@@ -6,6 +6,7 @@
 (function () {
   var CF = window.ChimeFlow;
   var SIGNAL = window.ChimeFlowSignal;
+  var AC = window.ChimeFlowAcoustics;
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var doc = document;
 
@@ -31,7 +32,13 @@
     exportTab: 'sma',
     sim: null,
     signalKey: '5',
-    signalNoise: 0
+    signalNoise: 0,
+    ac: {
+      preset: 'tet12',
+      rootHz: AC ? AC.DEFAULT_ROOT_HZ : 261.63,
+      count: AC ? AC.DEFAULT_COUNT : 6,
+      chord: 'major'
+    }
   };
 
   /* ---------- helpers ---------- */
@@ -329,6 +336,393 @@
           state.signalNoise.toFixed(2) + '.' + (missed.length ? ' Missed: ' + missed.join(' ') + '.' : '');
       });
     }
+  }
+
+  /* ---------- acoustics lab ---------- */
+
+  var acPlotCounter = 0;
+
+  function acOptions() {
+    return { rootHz: state.ac.rootHz, chord: state.ac.chord, count: state.ac.count };
+  }
+
+  function acAnalyses() {
+    return AC.compareAll(acOptions());
+  }
+
+  function acSelected(list) {
+    var found = list.filter(function (a) { return a.presetId === state.ac.preset; })[0];
+    return found || list[0];
+  }
+
+  function acNiceStep(maxValue, maxTicks) {
+    var steps = [5, 10, 25, 50, 100, 200, 250, 500, 1000, 1500, 2000, 2500, 5000, 10000, 20000];
+    for (var i = 0; i < steps.length; i++) {
+      if (maxValue / steps[i] <= maxTicks) { return steps[i]; }
+    }
+    return 40000;
+  }
+
+  function acSvgRoot(host, title, desc) {
+    clear(host);
+    acPlotCounter += 1;
+    var uid = 'acp' + acPlotCounter;
+    var root = svg('svg', { 'class': 'ac-plot', viewBox: '0 0 960 300', role: 'img', 'aria-labelledby': uid + '-t ' + uid + '-d', focusable: 'false' });
+    root.appendChild(svg('title', { id: uid + '-t', text: title }));
+    root.appendChild(svg('desc', { id: uid + '-d', text: desc }));
+    host.appendChild(root);
+    return root;
+  }
+
+  /* Stem plot: frequency on x, amplitude on y. Chord tones are coloured by
+   * group; the struck bar gets one colour. Partials above Nyquist are drawn
+   * as dashed stems with a struck through label, counted but not folded. */
+  function drawSpectrum(host, analysis) {
+    var partials = analysis.partials;
+    var maxF = 0;
+    partials.forEach(function (p) { if (p.f > maxF) { maxF = p.f; } });
+    var padL = 56;
+    var padR = 16;
+    var top = 36;
+    var base = 262;
+    var plotW = 960 - padL - padR;
+    var plotH = base - top;
+    var step = acNiceStep(maxF, 9);
+    var xMax = Math.ceil(maxF / step) * step;
+    var x = function (f) { return padL + (f / xMax) * plotW; };
+    var y = function (a) { return base - a * plotH; };
+
+    var root = acSvgRoot(host, 'Partial spectrum of ' + analysis.label,
+      partials.length + ' partials up to ' + Math.round(maxF) + ' Hz. ' +
+      (analysis.dropped ? analysis.dropped + ' above Nyquist at ' + analysis.nyquist + ' Hz and excluded from synthesis.' : 'All inside Nyquist.'));
+
+    for (var t = 0; t <= xMax; t += step) {
+      root.appendChild(svg('line', { 'class': 'ac-plot__tick', x1: x(t), x2: x(t), y1: top - 14, y2: base }));
+      root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: x(t) + 3, y: base + 16, text: t === 0 ? '0' : String(t) }));
+    }
+    root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: padL, y: base + 30, text: 'frequency in Hz' }));
+    root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: padL - 40, y: y(1) + 4, text: '1.0' }));
+    root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: padL - 40, y: y(0.5) + 4, text: '0.5' }));
+    root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: padL - 40, y: base + 4, text: '0' }));
+    root.appendChild(svg('line', { 'class': 'ac-plot__axis', x1: padL, x2: padL + plotW, y1: base, y2: base }));
+
+    var isModal = analysis.kind === 'modal';
+    partials.forEach(function (p) {
+      var cls = isModal ? 'mode' : String(p.group);
+      var aboveNyquist = p.f >= analysis.nyquist;
+      var attrs = { 'class': 'ac-stem ac-stem--' + cls, x1: x(p.f), x2: x(p.f), y1: y(p.a), y2: base };
+      if (aboveNyquist) { attrs['stroke-dasharray'] = '4 3'; }
+      var g = svg('g');
+      var line = svg('line', attrs);
+      line.appendChild(svg('title', { text: p.label + ': ' + p.f.toFixed(2) + ' Hz, amplitude ' + p.a.toFixed(3) + (aboveNyquist ? ' (above Nyquist, not synthesized)' : '') }));
+      g.appendChild(line);
+      g.appendChild(svg('circle', { 'class': 'ac-stem-dot ac-stem-dot--' + cls, cx: x(p.f), cy: y(p.a), r: 3 }));
+      if (p.a === 1 || isModal) {
+        var lx = Math.min(Math.max(x(p.f), padL + 8), padL + plotW - 30);
+        g.appendChild(svg('text', { 'class': 'ac-plot__stem-label' + (aboveNyquist ? ' ac-plot__stem-label--dropped' : ''), x: lx, y: y(p.a) - 7, 'text-anchor': 'middle', text: p.f >= 1000 ? (p.f / 1000).toFixed(2) + 'k' : String(Math.round(p.f)) }));
+      }
+      root.appendChild(g);
+    });
+  }
+
+  /* Diverging bar chart of cent deviation. Colour by size: under 5 cents is
+   * inside the usual just noticeable range, under 15 is clearly audible to
+   * many listeners, beyond that it is a deliberately different pitch. */
+  function drawCents(host, analysis) {
+    var rows = analysis.centTable.rows;
+    var maxC = 1;
+    rows.forEach(function (r) { if (Math.abs(r.cents) > maxC) { maxC = Math.abs(r.cents); } });
+    var step = acNiceStep(maxC, 4);
+    var xDev = Math.ceil(maxC / step) * step;
+    var padL = 120;
+    var padR = 90;
+    var rowH = Math.max(30, Math.min(44, 220 / rows.length));
+    var H = rowH * rows.length + 46;
+    var top = 8;
+    var cx = padL + (960 - padL - padR) / 2;
+    var halfW = (960 - padL - padR) / 2;
+    var x = function (c) { return cx + (c / xDev) * halfW; };
+
+    clear(host);
+    acPlotCounter += 1;
+    var uid = 'acp' + acPlotCounter;
+    var root = svg('svg', { 'class': 'ac-plot', viewBox: '0 0 960 ' + H, role: 'img', 'aria-labelledby': uid + '-t ' + uid + '-d', focusable: 'false' });
+    root.appendChild(svg('title', { id: uid + '-t', text: 'Cent deviation for ' + analysis.label }));
+    root.appendChild(svg('desc', { id: uid + '-d', text: 'Largest absolute deviation ' + analysis.maxAbsCents + ' cents. ' + analysis.refNote + '.' }));
+    host.appendChild(root);
+
+    var tickStep = xDev / 2;
+    for (var t = -xDev; t <= xDev; t += tickStep) {
+      root.appendChild(svg('line', { 'class': 'ac-plot__tick', x1: x(t), x2: x(t), y1: top, y2: top + rowH * rows.length }));
+      root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: x(t), y: top + rowH * rows.length + 16, 'text-anchor': 'middle', text: (t > 0 ? '+' : '') + t + ' c' }));
+    }
+    root.appendChild(svg('line', { 'class': 'ac-plot__zero', x1: cx, x2: cx, y1: top - 4, y2: top + rowH * rows.length + 4 }));
+
+    rows.forEach(function (r, i) {
+      var cy = top + i * rowH;
+      var x1 = x(Math.min(r.cents, 0));
+      var w = Math.max(Math.abs(x(r.cents) - cx), 2);
+      var cls = Math.abs(r.cents) < 5 ? 'ok' : (Math.abs(r.cents) < 15 ? 'mid' : 'far');
+      var g = svg('g');
+      g.appendChild(svg('text', { 'class': 'ac-dev__name', x: 8, y: cy + rowH / 2 + 4, text: r.label }));
+      var bar = svg('rect', { 'class': 'ac-dev ac-dev--' + cls, x: x1, y: cy + rowH / 2 - 7, width: w, height: 14 });
+      bar.appendChild(svg('title', { text: r.label + ' ' + (r.cents >= 0 ? '+' : '') + r.cents.toFixed(2) + ' cents ' + analysis.refNote }));
+      g.appendChild(bar);
+      var labelX = r.cents >= 0 ? x(r.cents) + 6 : x(r.cents) - 6;
+      g.appendChild(svg('text', { 'class': 'ac-dev__label', x: labelX, y: cy + rowH / 2 + 4, 'text-anchor': r.cents >= 0 ? 'start' : 'end', text: (r.cents >= 0 ? '+' : '') + r.cents.toFixed(2) }));
+      root.appendChild(g);
+    });
+  }
+
+  /* Normalized amplitude envelopes of all five presets on one axis. */
+  function drawEnvelope(host, analyses) {
+    var T_MAX = 2.5;
+    var padL = 44;
+    var padR = 150;
+    var top = 24;
+    var base = 256;
+    var plotW = 960 - padL - padR;
+    var plotH = base - top;
+    var x = function (t) { return padL + (t / T_MAX) * plotW; };
+    var y = function (a) { return base - a * plotH; };
+
+    clear(host);
+    acPlotCounter += 1;
+    var uid = 'acp' + acPlotCounter;
+    var root = svg('svg', { 'class': 'ac-plot', viewBox: '0 0 960 290', role: 'img', 'aria-labelledby': uid + '-t ' + uid + '-d', focusable: 'false' });
+    root.appendChild(svg('title', { id: uid + '-t', text: 'Amplitude envelopes of all five presets' }));
+    root.appendChild(svg('desc', { id: uid + '-d', text: 'The four tuning presets sustain at full amplitude; the struck bar decays mode by mode.' }));
+    host.appendChild(root);
+
+    for (var t = 0; t <= T_MAX; t += 0.5) {
+      root.appendChild(svg('line', { 'class': 'ac-plot__tick', x1: x(t), x2: x(t), y1: top - 8, y2: base }));
+      root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: x(t) + 2, y: base + 16, text: t.toFixed(1) }));
+    }
+    root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: padL, y: base + 30, text: 'seconds' }));
+    [0, 0.5, 1].forEach(function (a) {
+      root.appendChild(svg('line', { 'class': 'ac-plot__tick', x1: padL, x2: padL + plotW, y1: y(a), y2: y(a) }));
+      root.appendChild(svg('text', { 'class': 'ac-plot__tick-label', x: padL - 8, y: y(a) + 4, 'text-anchor': 'end', text: a.toFixed(1) }));
+    });
+    root.appendChild(svg('line', { 'class': 'ac-plot__axis', x1: padL, x2: padL + plotW, y1: base, y2: base }));
+
+    var shortNames = { tet12: '12-TET', just: 'Just intonation', pyth: 'Pythagorean', meantone: 'Meantone', chime: 'Struck bar' };
+    var groups = [];
+    analyses.forEach(function (a, i) {
+      var series = AC.envelopeSeries(a.partials, 96, T_MAX);
+      var d = series.map(function (p, j) { return (j === 0 ? 'M' : 'L') + x(p.t).toFixed(1) + ' ' + y(p.a).toFixed(2); }).join(' ');
+      root.appendChild(svg('path', { 'class': 'ac-env ac-env--' + i, d: d }));
+      var last = series[series.length - 1];
+      var endY = y(last.a) + 4;
+      var name = shortNames[a.presetId] || a.presetId;
+      var g = groups.filter(function (G) { return Math.abs(G.y - endY) < 13; })[0];
+      if (g) { g.names.push(name); }
+      else { groups.push({ y: endY, names: [name] }); }
+    });
+    /* Presets ending at the same amplitude (the four sustained ones always
+     * coincide at 1) stack their names as a legend instead of overlapping. */
+    groups.forEach(function (g) {
+      g.names.forEach(function (name, i) {
+        root.appendChild(svg('text', { 'class': 'ac-env__label', x: x(T_MAX) + 6, y: g.y + i * 13, text: name }));
+      });
+    });
+  }
+
+  function fmtCents(c) { return (c >= 0 ? '+' : '') + c.toFixed(2); }
+
+  function renderAcoustics() {
+    if (!AC) { return; }
+    var analyses = acAnalyses();
+    var sel = acSelected(analyses);
+    var preset = AC.getPreset(state.ac.preset);
+
+    byId('ac-preset-note').textContent = preset.blurb;
+    byId('ac-chord').disabled = preset.kind === 'modal';
+    byId('ac-count-out').textContent = String(state.ac.count);
+
+    var stats = byId('ac-stats');
+    clear(stats);
+    [
+      { label: 'Model roughness', value: sel.roughness.toFixed(4) },
+      { label: 'Consonance score', value: sel.consonanceScore + ' /100' },
+      { label: 'Spectral centroid', value: sel.centroidHz + ' Hz' },
+      { label: 'Crest factor', value: sel.crestDb + ' dB' },
+      { label: 'Headroom', value: sel.headroomDb === null ? 'n/a' : '+' + sel.headroomDb + ' dB' },
+      { label: 'Max deviation', value: fmtCents(sel.maxAbsCents) + ' c' }
+    ].forEach(function (s) {
+      stats.appendChild(el('div', { 'class': 'stat' }, [
+        el('div', { 'class': 'stat__label', text: s.label }),
+        el('div', { 'class': 'stat__value', text: s.value })
+      ]));
+    });
+
+    drawSpectrum(byId('ac-spectrum'), sel);
+    byId('ac-spectrum-cap').textContent = sel.kind === 'modal'
+      ? sel.kept + ' flexural modes of a free bar, amplitude rolloff ' + AC.getPreset('chime').rolloff + ' per mode.' +
+        (sel.dropped ? ' ' + sel.dropped + ' mode(s) sit above Nyquist and are not synthesized.' : '')
+      : sel.kept + ' partials across 3 chord tones at ' + sel.count + ' harmonics each, amplitudes 1/h.' +
+        (sel.dropped ? ' ' + sel.dropped + ' partial(s) sit above Nyquist and are not synthesized.' : '');
+
+    drawEnvelope(byId('ac-envelope'), analyses);
+    drawCents(byId('ac-cents'), sel);
+    byId('ac-cents-cap').textContent = 'Deviation ' + sel.refNote + '.';
+
+    var tbody = byId('ac-compare');
+    clear(tbody);
+    analyses.forEach(function (a) {
+      var tr = el('tr', a.presetId === sel.presetId ? { 'class': 'cmp__row--sel' } : null);
+      tr.appendChild(el('td', { 'class': 'cmp__preset', text: a.label }));
+      [['mono', a.roughness.toFixed(4)], ['mono', String(a.consonanceScore)], ['mono', String(a.centroidHz)],
+       ['mono', String(a.crestDb)], ['mono', a.headroomDb === null ? 'n/a' : '+' + a.headroomDb], ['mono', fmtCents(a.maxAbsCents)]].forEach(function (col) {
+        tr.appendChild(el('td', { 'class': col[0], text: col[1] }));
+      });
+      tbody.appendChild(tr);
+    });
+
+    var chime = analyses.filter(function (a) { return a.kind === 'modal'; })[0];
+    var chordRows = analyses.filter(function (a) { return a.kind === 'chord'; });
+    var smoothest = chordRows.slice().sort(function (a, b) { return a.roughness - b.roughness; })[0];
+    var sharpest = chordRows.slice().sort(function (a, b) { return b.roughness - a.roughness; })[0];
+    var verdict = byId('ac-verdict');
+    verdict.className = 'verdict verdict--ok';
+    verdict.textContent = smoothest.label + ' reads smoothest of the tuning presets at roughness ' + smoothest.roughness.toFixed(4) +
+      ', ' + sharpest.label + ' roughest at ' + sharpest.roughness.toFixed(4) +
+      '. The struck bar scores ' + chime.consonanceScore + ' only because no two modes share a critical band: that is not consonance, and its inharmonicity is in the deviation column, ' +
+      fmtCents(chime.maxAbsCents) + ' cents at worst. Roughness is a model output, not a perceptual guarantee.';
+
+    var tones = byId('ac-tones');
+    clear(tones);
+    sel.centTable.rows.forEach(function (r) {
+      var tr = el('tr');
+      tr.appendChild(el('td', { 'class': 'cmp__preset', text: r.label }));
+      tr.appendChild(el('td', { 'class': 'mono', text: r.hz.toFixed(2) }));
+      tr.appendChild(el('td', { text: r.refLabel }));
+      tr.appendChild(el('td', { 'class': 'mono', text: fmtCents(r.cents) }));
+      tones.appendChild(tr);
+    });
+
+    byId('ac-live').textContent = 'Acoustics lab updated. ' + sel.label + ': roughness ' + sel.roughness.toFixed(4) +
+      ', centroid ' + sel.centroidHz + ' Hz, crest ' + sel.crestDb + ' dB, headroom ' +
+      (sel.headroomDb === null ? 'not applicable' : '+' + sel.headroomDb + ' dB') + ', ' + sel.clipped + ' clipped samples.';
+  }
+
+  function acPatch() {
+    return AC.buildPatch(acAnalyses(), acOptions());
+  }
+
+  function writeBookmark() {
+    var hash = AC.encodeBookmark(state.ac);
+    var placed = false;
+    if (window.history && typeof window.history.replaceState === 'function') {
+      try { window.history.replaceState(null, '', hash); placed = true; } catch (e) { placed = false; }
+    }
+    if (!placed && window.location) {
+      try { window.location.hash = hash; placed = true; } catch (e2) { placed = false; }
+    }
+    byId('ac-bookmark-status').textContent = placed
+      ? 'Bookmark ' + hash + ' is in the address bar. Copy it to reopen this exact comparator state.'
+      : 'Bookmark ' + hash + '. The address bar could not be written here, so copy the string by hand.';
+  }
+
+  function applyAcBookmark() {
+    if (!AC || !window.location || typeof window.location.hash !== 'string') { return; }
+    var hash = window.location.hash;
+    if (hash.indexOf('#cf=') !== 0) { return; }
+    var parsed = AC.parseBookmark(hash);
+    var status = byId('ac-bookmark-status');
+    if (parsed.ok) {
+      state.ac.preset = parsed.state.preset;
+      state.ac.rootHz = parsed.state.rootHz;
+      state.ac.count = parsed.state.count;
+      state.ac.chord = parsed.state.chord;
+      status.textContent = 'Bookmarked settings applied from ' + hash + '.';
+    } else {
+      status.textContent = 'Bookmark ' + hash + ' ignored: ' + parsed.errors.join('; ') + '.';
+    }
+  }
+
+  function wireAcoustics() {
+    if (!AC) { return; }
+    var sel = byId('ac-preset');
+    AC.PRESETS.forEach(function (p) { sel.appendChild(el('option', { value: p.id, text: p.label })); });
+    sel.value = state.ac.preset;
+    sel.addEventListener('change', function () { state.ac.preset = sel.value; renderAcoustics(); });
+
+    var chordSel = byId('ac-chord');
+    chordSel.value = state.ac.chord;
+    chordSel.addEventListener('change', function () { state.ac.chord = chordSel.value; renderAcoustics(); });
+
+    var rootIn = byId('ac-root');
+    rootIn.value = String(state.ac.rootHz);
+    rootIn.addEventListener('change', function () {
+      var v = parseFloat(rootIn.value);
+      if (isFinite(v) && v >= 40 && v <= 4000) { state.ac.rootHz = v; }
+      else { rootIn.value = String(state.ac.rootHz); }
+      renderAcoustics();
+    });
+
+    var countIn = byId('ac-count');
+    countIn.value = String(state.ac.count);
+    countIn.addEventListener('input', function () {
+      var v = parseInt(countIn.value, 10);
+      if (isFinite(v) && v >= 1 && v <= AC.MAX_COUNT) { state.ac.count = v; }
+      renderAcoustics();
+    });
+
+    byId('acoustics-form').addEventListener('submit', function (e) { e.preventDefault(); });
+
+    byId('ac-export-json').addEventListener('click', function () {
+      byId('ac-export-out').textContent = JSON.stringify(acPatch(), null, 2);
+    });
+    byId('ac-export-csv').addEventListener('click', function () {
+      byId('ac-export-out').textContent = AC.centTableCsv(acSelected(acAnalyses()));
+    });
+    byId('ac-export-md').addEventListener('click', function () {
+      byId('ac-export-out').textContent = AC.briefMarkdown(acAnalyses(), acOptions());
+    });
+    byId('ac-export-download').addEventListener('click', function () {
+      var patch = acPatch();
+      var blob = new Blob([JSON.stringify(patch, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = el('a', { href: url, download: 'chimeflow-acoustics-patch.json' });
+      doc.body.appendChild(a);
+      a.click();
+      doc.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      byId('ac-export-out').textContent = 'Downloaded chimeflow-acoustics-patch.json with sha256 ' + patch.sha256 + '.';
+    });
+
+    byId('ac-verify-btn').addEventListener('click', function () {
+      var out = byId('ac-verify-out');
+      var text = byId('ac-verify-in').value;
+      if (!text.trim()) {
+        out.className = 'verdict verdict--block';
+        out.textContent = 'Paste a patch first. The box is empty.';
+        return;
+      }
+      var res = AC.verifyPatch(text);
+      out.className = 'verdict ' + (res.ok ? 'verdict--ok' : 'verdict--block');
+      out.textContent = res.ok
+        ? 'Digest verified. sha256 ' + res.sha256.slice(0, 16) + '... matches the payload exactly.'
+        : 'Verification failed. ' + res.errors.join(' ');
+    });
+
+    byId('ac-bookmark').addEventListener('click', writeBookmark);
+
+    byId('ac-selftest-run').addEventListener('click', function () {
+      var res = AC.runSelfTests();
+      var list = byId('ac-selftest-list');
+      clear(list);
+      res.rows.forEach(function (r) {
+        list.appendChild(el('li', null, [
+          el('span', { 'class': 'tag ' + (r.ok ? 'tag--ok' : 'tag--fail'), text: r.ok ? 'pass' : 'fail' }),
+          el('span', { 'class': 'selftest__name', text: r.name }),
+          el('span', { 'class': 'selftest__detail', text: r.detail })
+        ]));
+      });
+      byId('ac-selftest-summary').textContent = res.passed === res.total
+        ? res.passed + ' of ' + res.total + ' checks passed.'
+        : res.passed + ' of ' + res.total + ' checks passed, ' + (res.total - res.passed) + ' failed.';
+    });
   }
 
   function renderTraceHealth(trace) {
@@ -860,10 +1254,13 @@
     buildKeypad();
     wireExport();
     wireSignalLab();
+    applyAcBookmark();
+    wireAcoustics();
     applyScenarioDefaults();
     renderHero();
     refreshAll(true);
     renderSignal();
+    renderAcoustics();
   }
 
   init();

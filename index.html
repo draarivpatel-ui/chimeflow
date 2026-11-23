@@ -37,6 +37,7 @@
         <a href="#bench">Failover bench</a>
         <a href="#inspector">Message inspector</a>
         <a href="#simulator">Simulator</a>
+        <a href="#acoustics">Acoustics lab</a>
         <a href="#export">Export</a>
         <a href="#limits">Limits</a>
       </nav>
@@ -293,6 +294,108 @@
       </div>
     </section>
 
+    <section class="acoustics" id="acoustics" aria-labelledby="acoustics-title">
+      <header class="section-head">
+        <h2 id="acoustics-title">Acoustics and tuning lab</h2>
+        <p>Five tuning and material presets are expanded into partials and compared on cent deviation, Plomp and Levelt sensory roughness, spectral centroid, crest factor and clipping headroom. The same deterministic math runs under node --test, and the whole comparison exports as a checksummed patch you can verify right here.</p>
+      </header>
+
+      <div class="acoustics__grid">
+        <form class="panel controls" id="acoustics-form" aria-label="Acoustics lab controls" autocomplete="off">
+          <div class="field">
+            <label for="ac-preset">Preset</label>
+            <select id="ac-preset"></select>
+            <p class="field__hint" id="ac-preset-note"></p>
+          </div>
+          <div class="field">
+            <label for="ac-chord">Chord for the tuning presets</label>
+            <select id="ac-chord">
+              <option value="major">Major triad</option>
+              <option value="minor">Minor triad</option>
+            </select>
+            <p class="field__hint">The struck bar ignores this: it rings in modes, not scale degrees.</p>
+          </div>
+          <div class="field">
+            <label for="ac-root">Root frequency in Hz</label>
+            <input type="number" id="ac-root" min="40" max="4000" step="0.01" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="ac-count">Partials per tone <output id="ac-count-out" class="mono" for="ac-count">6</output></label>
+            <input type="range" id="ac-count" min="1" max="8" step="1" value="6">
+          </div>
+          <p class="field__hint">Synthesis runs at 16 kHz, not the 8 kHz telephony rate, so more of the bar modes fit under Nyquist. Any partial still above it is dropped and counted, never folded.</p>
+        </form>
+
+        <div class="acoustics__out">
+          <div class="stat-row" id="ac-stats" role="group" aria-label="Acoustic metrics for the selected preset"></div>
+          <p class="sr-only" id="ac-live" aria-live="polite"></p>
+          <div class="panel panel--flush">
+            <div id="ac-spectrum" class="dag-host"></div>
+          </div>
+          <p class="mono ac-caption" id="ac-spectrum-cap"></p>
+          <div class="panel panel--flush">
+            <div id="ac-envelope" class="dag-host"></div>
+          </div>
+          <p class="mono ac-caption">Amplitude envelopes normalized to the first sample. The four tuning presets sustain; the struck bar decays mode by mode.</p>
+          <div class="panel panel--flush">
+            <div id="ac-cents" class="dag-host"></div>
+          </div>
+          <p class="mono ac-caption" id="ac-cents-cap"></p>
+        </div>
+      </div>
+
+      <h3 class="h3">Comparator</h3>
+      <div class="panel panel--flush">
+        <table class="cmp">
+          <caption class="sr-only">Five presets compared on roughness, consonance score, centroid, crest factor, headroom and largest deviation</caption>
+          <thead>
+            <tr><th scope="col">Preset</th><th scope="col">Roughness</th><th scope="col">Consonance /100</th><th scope="col">Centroid Hz</th><th scope="col">Crest dB</th><th scope="col">Headroom dB</th><th scope="col">Max deviation, cents</th></tr>
+          </thead>
+          <tbody id="ac-compare"></tbody>
+        </table>
+      </div>
+      <p class="verdict" id="ac-verdict" aria-live="polite"></p>
+
+      <h3 class="h3">Per tone detail, selected preset</h3>
+      <div class="panel panel--flush">
+        <table class="cmp">
+          <caption class="sr-only">Deviation of each tone or mode in the selected preset</caption>
+          <thead>
+            <tr><th scope="col">Tone</th><th scope="col">Hz</th><th scope="col">Measured against</th><th scope="col">Deviation, cents</th></tr>
+          </thead>
+          <tbody id="ac-tones"></tbody>
+        </table>
+      </div>
+
+      <h3 class="h3">Checksummed export, verification and bookmark</h3>
+      <div class="panel">
+        <p class="chip-row">
+          <button type="button" class="chip" id="ac-export-json">Show JSON patch</button>
+          <button type="button" class="chip" id="ac-export-csv">Show cent table CSV</button>
+          <button type="button" class="chip" id="ac-export-md">Show markdown brief</button>
+          <button type="button" class="chip" id="ac-export-download">Download JSON patch</button>
+          <button type="button" class="chip" id="ac-bookmark">Write #cf= bookmark</button>
+        </p>
+        <p class="mono-block" id="ac-export-out" aria-live="polite">Nothing exported yet.</p>
+        <p class="mono" id="ac-bookmark-status" aria-live="polite"></p>
+        <p class="field__hint">The digest is an unkeyed SHA-256 over the canonical JSON payload. It catches edits and bit flips. It is not a signature and proves no authorship.</p>
+        <div class="field">
+          <label for="ac-verify-in">Paste an exported patch to verify its digest</label>
+          <textarea id="ac-verify-in" rows="4" spellcheck="false"></textarea>
+        </div>
+        <p class="chip-row"><button type="button" class="chip" id="ac-verify-btn">Verify the digest</button></p>
+        <p class="verdict" id="ac-verify-out" aria-live="polite">Nothing verified yet.</p>
+      </div>
+
+      <h3 class="h3">In page self tests</h3>
+      <div class="panel">
+        <p class="field__hint">The same checks the node suite runs, recomputed live in this page: FIPS 180-4 vectors, the 1200 cent octave, energy and peak bounds, the zero clipping invariant, CSV escaping, tamper detection and the bookmark codec.</p>
+        <p class="chip-row"><button type="button" class="btn btn--small" id="ac-selftest-run">Run self tests</button></p>
+        <p class="mono" id="ac-selftest-summary" aria-live="polite">Self tests have not run yet.</p>
+        <ol class="selftest" id="ac-selftest-list"></ol>
+      </div>
+    </section>
+
     <section class="export" id="export" aria-labelledby="export-title">
       <header class="section-head">
         <h2 id="export-title">AWS export</h2>
@@ -335,6 +438,7 @@
 
   <script src="engine.js"></script>
   <script src="signal.js"></script>
+  <script src="acoustics.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -254,6 +254,51 @@ legend { padding: 0; margin-bottom: var(--space-3); border-bottom: var(--rule) s
 .signal-lab__readout { display: grid; gap: var(--space-3); align-content: start; }
 .signal-lab__readout label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-3); font-size: var(--text-sm); font-weight: 600; }
 
+/* acoustics lab */
+.acoustics__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.acoustics__out { display: grid; gap: var(--space-4); }
+.ac-caption { margin-top: calc(var(--space-3) * -1); font-size: var(--text-xs); color: var(--color-ink-soft); }
+.ac-plot { display: block; width: 100%; height: auto; }
+.ac-plot__axis { stroke: var(--color-rule-strong); stroke-width: 1; }
+.ac-plot__tick { stroke: var(--color-rule); stroke-width: 1; }
+.ac-plot__tick-label { font-family: var(--font-mono); font-size: 11px; fill: var(--color-ink-soft); }
+.ac-plot__zero { stroke: var(--color-ink-soft); stroke-width: 1.5; }
+.ac-stem { stroke-width: 2; stroke-linecap: round; }
+.ac-stem--0 { stroke: var(--color-signal-deep); }
+.ac-stem--1 { stroke: var(--color-trace); }
+.ac-stem--2 { stroke: var(--color-ink); }
+.ac-stem--mode { stroke: var(--color-signal); }
+.ac-stem-dot { stroke: none; }
+.ac-stem-dot--0 { fill: var(--color-signal-deep); }
+.ac-stem-dot--1 { fill: var(--color-trace); }
+.ac-stem-dot--2 { fill: var(--color-ink); }
+.ac-stem-dot--mode { fill: var(--color-signal); }
+.ac-plot__stem-label { font-family: var(--font-mono); font-size: 10px; fill: var(--color-ink-soft); }
+.ac-plot__stem-label--dropped { fill: var(--color-signal-deep); text-decoration: line-through; }
+.ac-dev { shape-rendering: crispEdges; }
+.ac-dev--ok { fill: var(--color-ok); }
+.ac-dev--mid { fill: var(--color-trace); }
+.ac-dev--far { fill: var(--color-signal-deep); }
+.ac-dev__label { font-family: var(--font-mono); font-size: 11px; fill: var(--color-ink); }
+.ac-dev__name { font-family: var(--font-body); font-size: 12px; font-weight: 600; fill: var(--color-ink); }
+.ac-env { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ac-env--0 { stroke: var(--color-ink); }
+.ac-env--1 { stroke: var(--color-signal-deep); }
+.ac-env--2 { stroke: var(--color-trace); }
+.ac-env--3 { stroke: var(--color-ok); }
+.ac-env--4 { stroke: var(--color-signal); }
+.ac-env__label { font-family: var(--font-mono); font-size: 10px; fill: var(--color-ink-soft); }
+.cmp { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.cmp th { font-size: var(--text-xs); color: var(--color-ink-soft); text-align: left; padding: var(--space-2) var(--space-3); border-bottom: var(--rule) solid var(--color-rule-strong); font-weight: 600; }
+.cmp td { padding: var(--space-2) var(--space-3); border-bottom: var(--rule) solid var(--color-rule); vertical-align: top; }
+.cmp tbody tr:last-child td { border-bottom: 0; }
+.cmp tr.cmp__row--sel td { background: var(--color-surface); }
+.cmp .cmp__preset { font-weight: 600; }
+.selftest { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.selftest li { display: flex; gap: var(--space-3); align-items: baseline; padding: var(--space-2) var(--space-3); border: var(--rule) solid var(--color-rule); background: var(--color-raised); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.selftest li .selftest__name { flex: 1; min-width: 0; }
+.selftest li .selftest__detail { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-ink-soft); }
+
 /* export */
 .tabs { display: flex; flex-wrap: wrap; border-bottom: var(--rule) solid var(--color-rule-strong); background: var(--color-surface); }
 .tab { min-height: 44px; padding: 0 var(--space-4); background: transparent; border: 0; border-right: var(--rule) solid var(--color-rule); font-size: var(--text-sm); font-weight: 600; cursor: pointer; border-bottom: var(--rule-heavy) solid transparent; }
@@ -283,6 +328,7 @@ legend { padding: 0; margin-bottom: var(--space-3); border-bottom: var(--rule) s
   .inspector__grid { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
   .sim__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .signal-lab__grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .acoustics__grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
   .stat-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* Controls are tall, so the results stay in view while a channel is broken. */
   .bench__out { align-self: stretch; }

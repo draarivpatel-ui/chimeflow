@@ -18,6 +18,8 @@ Built for the AWS Communication Developer Services Agentic AI Partner Hackathon.
 
 **Call and message simulator.** Run a scenario as a live conversation. The keypad plays real DTMF tones by adding two sine waves (697, 770, 852 or 941 Hz plus 1209, 1336 or 1477 Hz) with the Web Audio API, and each digit branches a pure state machine. Free-text replies go through a keyword classifier with a 0.6 confidence gate, red-flag phrases such as "chest pain" escalate immediately, and two invalid digits escalate to a human bridge.
 
+**Acoustics and tuning lab.** Five presets are expanded into partials and compared side by side: 12-TET equal temperament, just intonation (5-limit), Pythagorean tuning, quarter-comma meantone, and a struck free-free bar ringing in the flexural modes of the Euler-Bernoulli model (about 1, 2.76, 5.40, 8.93 times the fundamental, so it sounds like metal instead of a flute). Each preset reports exact cent deviation (`1200 * log2(f1/f2)`), Plomp and Levelt sensory roughness with a clearly labelled convenience consonance score, spectral centroid in Hz, RMS and peak crest factor in dB, and a zero-clipping headroom margin. SVG plots show the partial spectrum, a diverging cent-deviation chart and normalized amplitude envelopes. Synthesis runs at 16 kHz; partials above Nyquist are dropped and counted, never folded. The comparison exports as a JSON patch, a cent-table CSV or a markdown brief, all carrying an unkeyed SHA-256 digest over the canonical payload that the page can verify again after a paste. A `#cf=` URL hash bookmarks the exact comparator state, and a self-test panel re-runs the same checks the node suite runs, live in the page.
+
 **AWS export.** Templates for the selected scenario built from the documented request shapes.
 
 - `SpeakAndGetDigits` and `PlayAudioAndGetDigits` actions for a Chime SDK SIP media application
@@ -53,15 +55,19 @@ The suite uses only `node:test`. There is nothing to install.
 - Redaction is pattern based. It misses a name written in a sentence.
 - The channel identifiers keep the `PINPOINT_` prefix as stable names. The services are now AWS End User Messaging SMS and AWS End User Messaging Social, and the labels in the page say so.
 - WhatsApp is modelled in routing and failover but has no exporter, because its request shape was not verified.
+- The acoustics numbers are model outputs, not measurements. Roughness is the Plomp and Levelt sensory model on summed partial pairs; it says nothing about inharmonicity (which the deviation table reports separately) and it is not a perceptual guarantee. The struck bar scores zero roughness because no two modes share a critical band, not because metal is consonant.
+- The SHA-256 patch digest is unkeyed tamper detection over the canonical JSON payload. It catches edits and bit flips; it is not a signature and proves no authorship.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `engine.js` | Deterministic engine, UMD for browser and Node |
+| `signal.js` | DTMF synthesis and Goertzel analysis, UMD for browser and Node |
+| `acoustics.js` | Tuning and material comparator, synthesis stats, SHA-256 patch export and bookmark codec, UMD for browser and Node |
 | `app.js` | DOM wiring, SVG diagram, keypad and Web Audio |
 | `index.html`, `styles.css`, `tokens.css` | Page, styles and design tokens |
-| `tests/` | `engine.test.js`, `signal.test.js`, `trace-analytics.test.js` and `dom-smoke.test.js` |
+| `tests/` | `engine.test.js`, `signal.test.js`, `acoustics.test.js`, `acoustics-dom.test.js`, `trace-analytics.test.js` and `dom-smoke.test.js` |
 | `NOTES.md` | Build notes, doc checks and what was verified |
 | `video/SUBMISSION.md` | Devpost copy and voiceover script |
 
