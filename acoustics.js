@@ -48,7 +48,7 @@
    * series would predict. That is why a struck bar sounds like a chime and
    * not like a flute.
    */
-  var BAR_MODES = [4.7300, 7.8532, 10.9956, 14.1372, 17.2788, 20.4204, 23.5619, 26.6690];
+  var BAR_MODES = [4.7300, 7.8532, 10.9956, 14.1372, 17.2788, 20.4204, 23.5619, 26.7035];
 
   var PRESETS = [
     {

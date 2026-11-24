@@ -62,6 +62,17 @@ test('bar modal constants are strictly increasing', () => {
   }
 });
 
+test('every bar modal constant matches a published free-free root', () => {
+  // Roots of cosh(m) * cos(m) = 1 for the uniform Euler-Bernoulli free-free
+  // bar, to four decimal places. count = 8 reaches the last entry, so every
+  // one of them is user audible.
+  const published = [4.7300, 7.8532, 10.9956, 14.1372, 17.2788, 20.4204, 23.5619, 26.7035];
+  assert.strictEqual(A.BAR_MODES.length, published.length);
+  A.BAR_MODES.forEach((m, i) => {
+    near(m, published[i], 5e-4);
+  });
+});
+
 test('the first four bar mode ratios match the published values', () => {
   const m0 = A.BAR_MODES[0];
   const expected = [1, 2.756, 5.404, 8.933];
@@ -527,9 +538,19 @@ test('chime mode 3 sits about 134 cents sharp of the fifth harmonic', () => {
   assert.strictEqual(t.rows[2].refLabel, 'harmonic 5');
 });
 
-test('every chime mode after the first is far from any harmonic', () => {
+test('every chime mode after the first is measurably inharmonic', () => {
+  // Squared modal ratios drift toward integers at high order: mode 8 lands
+  // only about 7 cents under the 32nd harmonic, the closest approach of the
+  // set. Every mode stays more than 5 cents off, still audible as metal.
   const t = A.centTable('chime', {});
-  t.rows.slice(1).forEach((r) => assert.ok(Math.abs(r.cents) > 10, r.label));
+  t.rows.slice(1).forEach((r) => assert.ok(Math.abs(r.cents) > 5, r.label));
+});
+
+test('chime mode 8 sits about 7 cents flat of the 32nd harmonic', () => {
+  const t = A.centTable('chime', {});
+  const row8 = t.rows[7];
+  assert.strictEqual(row8.refLabel, 'harmonic 32');
+  near(row8.cents, -6.94, 0.05);
 });
 
 test('reference frequencies match the stated reference', () => {
