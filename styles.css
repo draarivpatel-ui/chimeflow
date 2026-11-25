@@ -68,7 +68,6 @@ main > section:last-of-type { padding-bottom: var(--space-9); }
 .hero { padding-top: var(--space-8); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
 .hero__copy { max-width: 52rem; }
 .hero__title { font-family: var(--font-display); font-weight: 400; font-style: normal; font-size: var(--text-display); line-height: var(--leading-tight); letter-spacing: -0.01em; max-width: 12ch; overflow-wrap: anywhere; min-width: 0; }
-.hero__lede { margin-top: var(--space-5); max-width: var(--measure); font-size: var(--text-md); color: var(--color-ink-soft); }
 .hero__actions { margin-top: var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .hero__figure { border: var(--rule) solid var(--color-rule-strong); background: var(--color-raised); }
 .hero__figure figcaption { padding: var(--space-3) var(--space-4); border-top: var(--rule) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-ink-soft); }
@@ -348,7 +347,7 @@ legend { padding: 0; margin-bottom: var(--space-3); border-bottom: var(--rule) s
   .masthead__repo { margin-left: auto; }
   .masthead__nav {
     order: 3; flex: 0 0 100%; margin: 0 calc(var(--page-pad) * -1); padding: 0 var(--page-pad);
-    gap: var(--space-5); overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+    gap: 0 var(--space-4); overflow-x: visible; white-space: normal; flex-wrap: wrap;
     border-top: var(--rule) solid var(--color-rule);
   }
   .masthead__nav::-webkit-scrollbar { display: none; }

@@ -86,8 +86,8 @@ SVG because it is a data graphic. No GSAP, Lenis or Three.js, on purpose. Motion
 
 ## Verification
 
-- `npm test` runs `node --test tests/`. 238 tests pass (engine, signal lab, trace analytics
-  and DOM smoke). The DOM smoke suite runs the real `app.js` against a small fake DOM built
+- The initial failover bench round ended at 238 passing tests (engine, signal lab, trace
+  analytics and DOM smoke). The DOM smoke suite runs the real `app.js` against a small fake DOM built
   from the ids in `index.html` and drives it with clicks and changes, including keypad
   presses that assert the oscillator frequencies.
 - `python3 hark_honesty_and_defect_harness.py --audit` reports 0 violations.
@@ -131,7 +131,7 @@ runner see the identical numbers.
 
 ## Verification, this round
 
-- `npm test` runs `node --test tests/`. 440 tests pass, 0 failures (was 262 before the
+- `npm test` runs `node --test tests/`. 442 tests pass, 0 failures (was 262 before the
   acoustics lab). `tests/acoustics.test.js` covers the module surface;
   `tests/acoustics-dom.test.js` runs the real `app.js` against the fake DOM with the
   module present, the bookmark hash and a spying `history.replaceState`.
