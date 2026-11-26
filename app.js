@@ -217,7 +217,8 @@
       if (!sameStep && toAttempt.first) {
         var prevStep = trace.steps[fromAttempt.stepIndex];
         if (prevStep.input) {
-          var label = prevStep.input.raw.length > 9 ? prevStep.input.raw.slice(0, 8) + '...' : prevStep.input.raw;
+          var labelChars = Array.from(prevStep.input.raw);
+        var label = labelChars.length > 9 ? labelChars.slice(0, 8).join('') + '...' : prevStep.input.raw;
           var lw = label.length * 7 + 10;
           edgeGroup.appendChild(svg('rect', { 'class': 'dag__edge-label-bg', x: mid - lw / 2, y: (p.cy + q.cy) / 2 - 9, width: lw, height: 18, rx: 2 }));
           edgeGroup.appendChild(svg('text', { 'class': 'dag__edge-label', x: mid, y: (p.cy + q.cy) / 2 + 4, 'text-anchor': 'middle', text: label }));
