@@ -214,6 +214,11 @@ test('zero amplitude partials and junk entries are ignored', () => {
   assert.strictEqual(c, 100);
 });
 
+test('non finite partials cannot poison the centroid', () => {
+  const c = A.spectralCentroid([{ f: 100, a: 1 }, { f: Infinity, a: 1 }, { f: 440, a: Infinity }, { f: NaN, a: 1 }]);
+  assert.strictEqual(c, 100);
+});
+
 test('an empty spectrum has centroid zero', () => {
   assert.strictEqual(A.spectralCentroid([]), 0);
   assert.strictEqual(A.spectralCentroid(null), 0);
@@ -266,6 +271,10 @@ test('pair roughness validates its arguments', () => {
   assert.throws(() => A.pairRoughness(440, 1, -2, 1), RangeError);
   assert.throws(() => A.pairRoughness(440, -1, 452, 1), RangeError);
   assert.throws(() => A.pairRoughness(440, 1, NaN, 1), RangeError);
+  assert.throws(() => A.pairRoughness(Infinity, 1, 440, 1), RangeError);
+  assert.throws(() => A.pairRoughness(440, 1, Infinity, 1), RangeError);
+  assert.throws(() => A.pairRoughness(440, Infinity, 452, 1), RangeError);
+  assert.throws(() => A.pairRoughness(440, 1, 452, Infinity), RangeError);
 });
 
 test('roughness sums every unordered pair once', () => {

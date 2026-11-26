@@ -162,7 +162,7 @@
     var num = 0;
     var den = 0;
     (partials || []).forEach(function (p) {
-      if (!p || !(p.f > 0) || !(p.a > 0)) { return; }
+      if (!p || !Number.isFinite(p.f) || p.f <= 0 || !Number.isFinite(p.a) || p.a <= 0) { return; }
       num += p.f * p.a;
       den += p.a;
     });
@@ -176,8 +176,9 @@
    * zero, which is correct: a unison does not beat.
    */
   function pairRoughness(f1, a1, f2, a2) {
-    if (!(f1 > 0) || !(f2 > 0) || !(a1 >= 0) || !(a2 >= 0)) {
-      throw new RangeError('roughness needs positive frequencies and non negative amplitudes');
+    if (!Number.isFinite(f1) || f1 <= 0 || !Number.isFinite(f2) || f2 <= 0 ||
+        !Number.isFinite(a1) || a1 < 0 || !Number.isFinite(a2) || a2 < 0) {
+      throw new RangeError('roughness needs positive finite frequencies and non negative finite amplitudes');
     }
     var fmin = Math.min(f1, f2);
     var df = Math.abs(f2 - f1);

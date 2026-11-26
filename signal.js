@@ -89,7 +89,8 @@
    * thresholds do not change with frame length.
    */
   function goertzelPower(samples, sampleRate, frequency) {
-    if (!samples || !samples.length || !(sampleRate > 0) || !(frequency > 0)) {
+    if (!samples || !samples.length || !Number.isFinite(sampleRate) || sampleRate <= 0 ||
+        !Number.isFinite(frequency) || frequency <= 0) {
       throw new RangeError('Invalid Goertzel parameters');
     }
     var n = samples.length;
@@ -141,7 +142,7 @@
       reason: 'empty frame'
     };
     if (!samples || !samples.length) { return empty; }
-    if (!(sampleRate > 0)) { throw new RangeError('Invalid sample rate'); }
+    if (!Number.isFinite(sampleRate) || sampleRate <= 0) { throw new RangeError('Invalid sample rate'); }
     if (!Number.isFinite(peakRatio) || !Number.isFinite(minEnergy) || !Number.isFinite(maxTwistDb) ||
         !Number.isFinite(minReverseTwistDb) || !Number.isFinite(minDominance) || !Number.isFinite(maxHarmonicRatio)) {
       throw new RangeError('Invalid detection thresholds');

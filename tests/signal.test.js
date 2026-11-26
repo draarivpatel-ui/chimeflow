@@ -137,8 +137,11 @@ test('goertzel rejects invalid inputs', () => {
   const f = S.synthesizeDtmf('5').samples;
   assert.throws(() => S.goertzelPower([], 8000, 770), RangeError);
   assert.throws(() => S.goertzelPower(f, 0, 770), RangeError);
+  assert.throws(() => S.goertzelPower(f, Infinity, 770), RangeError);
   assert.throws(() => S.goertzelPower(f, 8000, 0), RangeError);
   assert.throws(() => S.goertzelPower(f, 8000, -1), RangeError);
+  assert.throws(() => S.goertzelPower(f, 8000, Infinity), RangeError);
+  assert.throws(() => S.goertzelPower(f, 8000, NaN), RangeError);
 });
 
 test('frame energy is zero for silence and one for a constant level', () => {
@@ -235,6 +238,7 @@ test('a negative harmonic ceiling flags every frame as speech like', () => {
 test('an invalid sample rate throws', () => {
   const f = S.synthesizeDtmf('5');
   assert.throws(() => S.analyzeDtmf(f.samples, { sampleRate: 0 }), RangeError);
+  assert.throws(() => S.analyzeDtmf(f.samples, { sampleRate: Infinity }), RangeError);
 });
 
 test('the detection reports row and column peaks even on rejection', () => {
