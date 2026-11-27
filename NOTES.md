@@ -131,7 +131,7 @@ runner see the identical numbers.
 
 ## Verification, this round
 
-- `npm test` runs `node --test tests/`. 443 tests pass, 0 failures (was 262 before the
+- `npm test` runs `node --test tests/`. 448 tests pass, 0 failures (was 262 before the
   acoustics lab). `tests/acoustics.test.js` covers the module surface;
   `tests/acoustics-dom.test.js` runs the real `app.js` against the fake DOM with the
   module present, the bookmark hash and a spying `history.replaceState`.

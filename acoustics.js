@@ -494,19 +494,43 @@
    * depend on how the payload object was assembled. The patch verifies on a
    * different machine only because both sides canonicalize first.
    */
+  var MAX_JSON_DEPTH = 128;
+
+  function assertJsonSafe(value) {
+    var stack = [{ value: value, depth: 0 }];
+    var active = [];
+    while (stack.length) {
+      var frame = stack.pop();
+      var x = frame.value;
+      if (x === null || typeof x !== 'object') { continue; }
+      if (frame.exit) { active.pop(); continue; }
+      if (active.indexOf(x) !== -1) { throw new TypeError('canonical JSON cannot serialize a circular structure'); }
+      if (frame.depth >= MAX_JSON_DEPTH) { throw new RangeError('canonical JSON input is nested too deeply'); }
+      active.push(x);
+      stack.push({ value: x, exit: true });
+      var values = Array.isArray(x) ? x : Object.keys(x).map(function (k) { return x[k]; });
+      values.forEach(function (child) { stack.push({ value: child, depth: frame.depth + 1 }); });
+    }
+  }
+
   function canonicalJson(value) {
+    assertJsonSafe(value);
+    return canonicalJsonUnsafe(value);
+  }
+
+  function canonicalJsonUnsafe(value) {
     if (value === undefined) { return undefined; }
     if (value === null || typeof value !== 'object') { return JSON.stringify(value); }
     if (Array.isArray(value)) {
       return '[' + value.map(function (v) {
-        var s = canonicalJson(v);
+        var s = canonicalJsonUnsafe(v);
         return s === undefined ? 'null' : s;
       }).join(',') + ']';
     }
     var keys = Object.keys(value).sort();
     var parts = [];
     keys.forEach(function (k) {
-      var s = canonicalJson(value[k]);
+      var s = canonicalJsonUnsafe(value[k]);
       if (s !== undefined) { parts.push(JSON.stringify(k) + ':' + s); }
     });
     return '{' + parts.join(',') + '}';
@@ -580,7 +604,9 @@
       errors.push('sha256 is missing or not 64 lowercase hex characters');
     }
     if (errors.length) { return { ok: false, errors: errors, sha256: obj.sha256 || null, recomputed: null }; }
-    var recomputed = digestPayload(obj.payload);
+    var recomputed;
+    try { recomputed = digestPayload(obj.payload); }
+    catch (e) { return { ok: false, errors: ['payload cannot be canonicalized safely'], sha256: obj.sha256, recomputed: null }; }
     if (recomputed !== obj.sha256) {
       return { ok: false, errors: ['digest mismatch: the payload was edited or corrupted after export'], sha256: obj.sha256, recomputed: recomputed };
     }

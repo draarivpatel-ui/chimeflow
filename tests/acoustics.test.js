@@ -703,6 +703,26 @@ test('lone surrogates encode as U+FFFD like TextEncoder and Buffer', () => {
 
 /* ---------- canonical JSON and digests ---------- */
 
+test('canonical JSON rejects deep and circular hostile structures', () => {
+  let deep = 0;
+  for (let i = 0; i < 300; i++) { deep = [deep]; }
+  assert.throws(() => A.canonicalJson(deep), RangeError);
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.throws(() => A.canonicalJson(cyclic), TypeError);
+});
+
+test('patch verification rejects a deeply nested payload instead of overflowing', () => {
+  const a = A.analyzePreset('tet12', {});
+  const patch = A.buildPatch([a], {});
+  let deep = 0;
+  for (let i = 0; i < 300; i++) { deep = [deep]; }
+  patch.payload.deep = deep;
+  const out = A.verifyPatch(JSON.stringify(patch));
+  assert.strictEqual(out.ok, false);
+  assert.ok(out.errors.some((e) => e.includes('canonicalized')));
+});
+
 test('canonical JSON sorts keys recursively', () => {
   assert.strictEqual(A.canonicalJson({ b: 1, a: { d: 2, c: 3 } }), '{"a":{"c":3,"d":2},"b":1}');
 });
