@@ -40,3 +40,8 @@ test('static accessibility and print integrity', () => {
   assert.match(printCss, /overflow:\s*visible !important/, 'print makes clipped overflow visible');
 
 });
+
+test('npm test uses Node default test discovery', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts.test, 'node --test');
+});
