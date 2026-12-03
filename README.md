@@ -6,7 +6,7 @@ ChimeFlow is an open-source workbench for teams building agentic conversations o
 
 It is one static page. No build step, no dependencies, no network calls, and the same deterministic engine runs in the browser and under `node --test`.
 
-Live page at https://aariv.me/chimeflow/
+Live page at https://aariv.xyz/chimeflow/
 
 Built for the AWS Communication Developer Services Agentic AI Partner Hackathon.
 
