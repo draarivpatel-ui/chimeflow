@@ -17,7 +17,7 @@ Honest limits. Latencies, costs and rates are editable planning fixtures, not me
 
 Built with: vanilla JavaScript, SVG, Web Audio API, node:test. No dependencies, no network calls.
 
-Try it: https://aariv.me/chimeflow/
+Try it: https://aariv.xyz/chimeflow/
 Code: https://github.com/draarivpatel-ui/chimeflow
 
 ## Voiceover script for Chatterbox (55 words, no hyphens)

@@ -6,7 +6,10 @@ ChimeFlow is an open-source workbench for teams building agentic conversations o
 
 It is one static page. No build step, no dependencies, no network calls, and the same deterministic engine runs in the browser and under `node --test`.
 
-Live page at https://aariv.xyz/chimeflow/
+## Demo
+
+- [Open the live demo](https://aariv.xyz/chimeflow/)
+- [Watch the demo video](https://youtu.be/3cT_ILXYH_Q)
 
 Built for the AWS Communication Developer Services Agentic AI Partner Hackathon.
 
@@ -57,6 +60,10 @@ The suite uses only `node:test`. There is nothing to install.
 - WhatsApp is modelled in routing and failover but has no exporter, because its request shape was not verified.
 - The acoustics numbers are model outputs, not measurements. Roughness is the Plomp and Levelt sensory model on summed partial pairs; it says nothing about inharmonicity (which the deviation table reports separately) and it is not a perceptual guarantee. The struck bar scores zero roughness because no two modes share a critical band, not because metal is consonant.
 - The SHA-256 patch digest is unkeyed tamper detection over the canonical JSON payload. It catches edits and bit flips; it is not a signature and proves no authorship.
+
+## AI assistance disclosure
+
+AI-assisted development tools were used during implementation and documentation. Aariv Patel directed the project, reviewed the output and made the final decisions.
 
 ## Files
 
