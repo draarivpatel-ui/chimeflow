@@ -68,7 +68,17 @@ main > section:last-of-type { padding-bottom: var(--space-9); }
 .hero { padding-top: var(--space-8); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
 .hero__copy { max-width: 52rem; }
 .hero__title { font-family: var(--font-display); font-weight: 400; font-style: normal; font-size: var(--text-display); line-height: var(--leading-tight); letter-spacing: -0.01em; max-width: 12ch; overflow-wrap: anywhere; min-width: 0; }
+.hero__problem { max-width: var(--measure); margin-top: var(--space-4); color: var(--color-ink-soft); font-size: var(--text-md); }
 .hero__actions { margin-top: var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.judge-demo { max-width: 52rem; margin-top: var(--space-5); padding: var(--space-4); display: grid; gap: var(--space-3); background: var(--color-raised); border: var(--rule) solid var(--color-rule-strong); border-radius: var(--radius-sm); }
+.judge-demo__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.judge-demo__title { font-weight: 600; }
+.judge-demo__copy { color: var(--color-ink-soft); font-size: var(--text-sm); }
+.judge-demo__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); }
+.judge-demo__metric { min-width: 0; padding-top: var(--space-2); border-top: var(--rule) solid var(--color-rule); }
+.judge-demo__label { color: var(--color-ink-soft); font-size: var(--text-xs); }
+.judge-demo__value { margin: var(--space-1) 0 0; font-family: var(--font-mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.judge-demo__footer { font-size: var(--text-sm); }
 .hero__figure { border: var(--rule) solid var(--color-rule-strong); background: var(--color-raised); }
 .hero__figure figcaption { padding: var(--space-3) var(--space-4); border-top: var(--rule) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-ink-soft); }
 

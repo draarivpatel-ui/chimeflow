@@ -641,6 +641,92 @@
     }
   }
 
+  function renderAcSelfTests(res) {
+    var list = byId('ac-selftest-list');
+    clear(list);
+    res.rows.forEach(function (r) {
+      list.appendChild(el('li', null, [
+        el('span', { 'class': 'tag ' + (r.ok ? 'tag--ok' : 'tag--fail'), text: r.ok ? 'pass' : 'fail' }),
+        el('span', { 'class': 'selftest__name', text: r.name }),
+        el('span', { 'class': 'selftest__detail', text: r.detail })
+      ]));
+    });
+    byId('ac-selftest-summary').textContent = res.passed === res.total
+      ? res.passed + ' of ' + res.total + ' checks passed.'
+      : res.passed + ' of ' + res.total + ' checks passed, ' + (res.total - res.passed) + ' failed.';
+    return res;
+  }
+
+  function fillJudgeMetrics(rows) {
+    var metrics = byId('judge-demo-metrics');
+    clear(metrics);
+    rows.forEach(function (row) {
+      metrics.appendChild(el('div', { 'class': 'judge-demo__metric' }, [
+        el('dt', { 'class': 'judge-demo__label', text: row.label }),
+        el('dd', { 'class': 'judge-demo__value', text: row.value })
+      ]));
+    });
+  }
+
+  function runJudgeDemo() {
+    var stateTag = byId('judge-demo-state');
+    var status = byId('judge-demo-status');
+    if (!AC) {
+      stateTag.className = 'tag tag--fail';
+      stateTag.textContent = 'Unavailable';
+      status.textContent = 'The acoustics module did not load, so the judge demo cannot run.';
+      fillJudgeMetrics([]);
+      return;
+    }
+
+    stateTag.className = 'tag';
+    stateTag.textContent = 'Running';
+    status.textContent = 'Tuning the comparator and redrawing the real spectrum.';
+
+    state.ac.preset = 'chime';
+    state.ac.rootHz = 261.63;
+    state.ac.count = 8;
+    state.ac.chord = 'major';
+    byId('ac-preset').value = state.ac.preset;
+    byId('ac-root').value = String(state.ac.rootHz);
+    byId('ac-count').value = String(state.ac.count);
+    byId('ac-chord').value = state.ac.chord;
+    renderAcoustics();
+
+    var analyses = acAnalyses();
+    var tet = analyses.filter(function (a) { return a.presetId === 'tet12'; })[0];
+    var just = analyses.filter(function (a) { return a.presetId === 'just'; })[0];
+    var chime = analyses.filter(function (a) { return a.presetId === 'chime'; })[0];
+    var selfRes = renderAcSelfTests(AC.runSelfTests());
+    var patch = AC.buildPatch(analyses, acOptions());
+    var verify = AC.verifyPatch(JSON.stringify(patch));
+    var roughDelta = tet.roughness - just.roughness;
+    var roughPct = tet.roughness ? Math.abs(roughDelta / tet.roughness * 100) : 0;
+    var direction = roughDelta >= 0 ? 'lowers' : 'raises';
+    var proofOk = selfRes.passed === selfRes.total && verify.ok;
+
+    fillJudgeMetrics([
+      { label: 'Comparison', value: '12-TET vs Just vs free bar' },
+      { label: 'Roughness', value: 'Just ' + just.roughness.toFixed(4) + ' vs 12-TET ' + tet.roughness.toFixed(4) },
+      { label: 'Free bar proof', value: fmtCents(chime.maxAbsCents) + ' c worst mode' },
+      { label: 'Spectrum', value: chime.kept + ' modes kept, ' + chime.dropped + ' dropped, ' + chime.clipped + ' clipped' },
+      { label: 'Self tests', value: selfRes.passed + ' of ' + selfRes.total + ' passed' },
+      { label: 'Digest', value: (verify.ok ? 'verified ' : 'failed ') + patch.sha256.slice(0, 16) + '...' }
+    ]);
+
+    stateTag.className = 'tag ' + (proofOk ? 'tag--ok' : 'tag--fail');
+    stateTag.textContent = proofOk ? 'Proof verified' : 'Needs review';
+    status.textContent = 'Proof ready for a 30 second review. Just intonation ' + direction + ' model roughness by ' +
+      roughPct.toFixed(1) + '% against 12-TET. The free bar keeps ' + fmtCents(chime.maxAbsCents) +
+      ' cents of worst mode deviation while ' + chime.kept + ' modes remain inside Nyquist. Digest ' +
+      patch.sha256.slice(0, 16) + '... ' + (verify.ok ? 'verified against the exact payload.' : 'did not verify.');
+  }
+
+  function wireJudgeDemo() {
+    var btn = byId('judge-demo-run');
+    if (btn) { btn.addEventListener('click', runJudgeDemo); }
+  }
+
   function wireAcoustics() {
     if (!AC) { return; }
     var sel = byId('ac-preset');
@@ -710,19 +796,7 @@
     byId('ac-bookmark').addEventListener('click', writeBookmark);
 
     byId('ac-selftest-run').addEventListener('click', function () {
-      var res = AC.runSelfTests();
-      var list = byId('ac-selftest-list');
-      clear(list);
-      res.rows.forEach(function (r) {
-        list.appendChild(el('li', null, [
-          el('span', { 'class': 'tag ' + (r.ok ? 'tag--ok' : 'tag--fail'), text: r.ok ? 'pass' : 'fail' }),
-          el('span', { 'class': 'selftest__name', text: r.name }),
-          el('span', { 'class': 'selftest__detail', text: r.detail })
-        ]));
-      });
-      byId('ac-selftest-summary').textContent = res.passed === res.total
-        ? res.passed + ' of ' + res.total + ' checks passed.'
-        : res.passed + ' of ' + res.total + ' checks passed, ' + (res.total - res.passed) + ' failed.';
+      renderAcSelfTests(AC.runSelfTests());
     });
   }
 
@@ -1257,6 +1331,7 @@
     wireSignalLab();
     applyAcBookmark();
     wireAcoustics();
+    wireJudgeDemo();
     applyScenarioDefaults();
     renderHero();
     refreshAll(true);

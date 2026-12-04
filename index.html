@@ -52,10 +52,21 @@
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="hero__copy">
         <h1 id="hero-title" class="hero__title">Voice fails. The message still lands.</h1>
+        <p class="hero__problem">Judges should not have to trust a slide, so ChimeFlow replays carrier failover and proves its acoustics math live in one browser run.</p>
         <p class="hero__actions">
+          <button type="button" class="btn btn--primary" id="judge-demo-run" aria-describedby="judge-demo-status">Run 30s Judge Demo</button>
           <a class="btn btn--primary" href="#bench">Open the failover bench</a>
           <a class="btn btn--quiet" href="#simulator">Press a keypad</a>
         </p>
+        <div class="judge-demo" id="judge-demo-card" aria-live="polite" aria-atomic="true">
+          <div class="judge-demo__head">
+            <span class="tag" id="judge-demo-state">Ready</span>
+            <p class="judge-demo__title">Judge proof card</p>
+          </div>
+          <p class="judge-demo__copy" id="judge-demo-status">Click once to tune the comparison, redraw the real spectrum, rerun every acoustics self test, and verify the proof digest here.</p>
+          <dl class="judge-demo__metrics" id="judge-demo-metrics" aria-label="Judge demo proof metrics"></dl>
+          <p class="judge-demo__footer"><a href="#acoustics">Review the acoustics lab below</a></p>
+        </div>
       </div>
       <figure class="hero__figure" aria-labelledby="hero-cap">
         <div id="hero-dag" class="dag-host"></div>

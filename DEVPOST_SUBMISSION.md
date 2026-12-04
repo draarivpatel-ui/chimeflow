@@ -10,7 +10,7 @@ Customer communication often depends on a chain of voice, messaging and email se
 
 ## What it does
 
-ChimeFlow is a static browser workbench for designing and replaying fictional communication flows across Amazon Chime SDK voice, AWS End User Messaging SMS and WhatsApp, and Amazon SES. A user can break a channel, compare retries and failover on a timeline, inspect SMS segmentation and redaction, simulate keypad input with real tones, and export request templates plus a Lambda scaffold. A separate acoustics lab compares tuning systems and a struck bar model with exported, verifiable evidence.
+ChimeFlow is a static browser workbench for designing and replaying fictional communication flows across Amazon Chime SDK voice, AWS End User Messaging SMS and WhatsApp, and Amazon SES. A user can break a channel, compare retries and failover on a timeline, inspect SMS segmentation and redaction, simulate keypad input with real tones, and export request templates plus a Lambda scaffold. A separate acoustics lab compares tuning systems and a struck bar model with exported, verifiable evidence. The new Run 30s Judge Demo button in the hero stages the just intonation, equal temperament and free bar comparison, reruns the live acoustics self tests, verifies the evidence digest, and summarizes the proof above the fold.
 
 ## How we built it
 
